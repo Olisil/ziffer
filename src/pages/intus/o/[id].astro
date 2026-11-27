@@ -16,6 +16,14 @@ if (!t) return new Response('Not found', { status: 404 });
 const copiedFrom = Astro.url.searchParams.get('copied');
 let notice = Astro.url.searchParams.get('new') ? 'Tour created. Upload the 360 video or photos next.'
   : copiedFrom ? (Astro.url.searchParams.get('renamed') ? 'Copied. That link name was taken, so the copy got the one shown above.' : 'Copied. This is the copy; the original is unchanged.') : '';
+// After a form is sent the page redirects here with ?done=<what> (post/redirect/get), so reloading the page,
+// as the live progress does when processing ends, never sends the form again.
+const DONE: Record<string, string> = {
+  texts: 'Saved.', textsLive: 'Saved. The published tour shows the new texts now.',
+  process: 'Processing started. You can leave this page; the tour is published when it is done.', cancel: 'Processing cancelled.',
+};
+const doneKey = Astro.url.searchParams.get('done') || '';
+if (DONE[doneKey]) notice = DONE[doneKey];
 let error = '';
 const versions = await versionsFor(user);
 
@@ -25,19 +33,19 @@ if (Astro.request.method === 'POST') {
     switch (String(f.get('action'))) {
       case 'texts':
         await updateTour(user, tid, { title: String(f.get('title') || ''), subtitle: String(f.get('subtitle') || ''), eyebrow: String(f.get('eyebrow') || ''), lang: String(f.get('lang') || 'sv') });
-        notice = t.published ? 'Saved. The published tour shows the new texts now.' : 'Saved.';
-        break;
+        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=${t.published ? 'textsLive' : 'texts'}`, 303);
       case 'process': {
         const s = cleanSettings(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
         for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth'] as const) s[k] = f.get(k) === 'on';
         await startJob(user, tid, String(f.get('version') || ''), s);
-        notice = 'Processing started. You can leave this page; the tour is published when it is done.';
-        break;
+        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=process#processing`, 303);
       }
-      case 'cancel': await cancelJob(user, String(f.get('job') || '')); notice = 'Processing cancelled.'; break;
+      case 'cancel':
+        await cancelJob(user, String(f.get('job') || ''));
+        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=cancel#processing`, 303);
       case 'clone': {
         const c = await cloneTour(user, tid, { name: String(f.get('name') || ''), title: String(f.get('title') || '') });
-        return Astro.redirect(`${url(`intus/o/${c.id}`)}?copied=${encodeURIComponent(tid)}${c.renamed ? '&renamed=1' : ''}`);
+        return Astro.redirect(`${url(`intus/o/${c.id}`)}?copied=${encodeURIComponent(tid)}${c.renamed ? '&renamed=1' : ''}`, 303);
       }
     }
   } catch (e: any) { error = e.message; }

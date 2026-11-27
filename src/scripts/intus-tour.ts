@@ -22,6 +22,9 @@ const PREVIEW_SV: Record<string, string> = {
   training: 'Splatten ovanifrån', tour: 'Den uppladdade splatten ovanifrån',
 };
 
+/** Loads the page again as a plain GET: location.reload() would send the form that started processing again. */
+const refresh = () => location.replace(location.pathname + location.search.replace(/([?&])done=[^&]*&?/, '$1').replace(/[?&]$/, ''));
+
 let busy = 0;
 window.addEventListener('beforeunload', (e) => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -78,7 +81,7 @@ async function uploadAll(files: FileList | File[]) {
       (row.querySelector('small') as HTMLElement).textContent = e?.message || String(e);
     } finally { busy--; }
   }
-  if (!failed) location.reload();
+  if (!failed) refresh();
 }
 
 function initUploads() {
@@ -106,7 +109,7 @@ function initJob() {
       const r = await fetch(api('status', `tour=${encodeURIComponent(tourId())}`), { cache: 'no-store' });
       const d = await r.json();
       const j = d.job;
-      if (!j || j.id !== box.dataset.job || !['queued', 'running'].includes(j.status)) { location.reload(); return; }
+      if (!j || j.id !== box.dataset.job || !['queued', 'running'].includes(j.status)) { refresh(); return; }
       (box.querySelector('[data-bar]') as HTMLElement).style.width = `${Math.round(j.progress * 100)}%`;
       const idx = steps.findIndex((s) => s.dataset.step === j.step);
       steps.forEach((s, i) => { s.classList.toggle('done', idx > i); s.classList.toggle('now', idx === i); });
