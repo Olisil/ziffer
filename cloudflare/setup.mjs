@@ -13,7 +13,7 @@ if (!token) stop('The repository secret CLOUDFLARE_API_TOKEN is missing or empty
 if (!account) stop('The repository secret CLOUDFLARE_ACCOUNT_ID is missing or empty.');
 if (!/^[0-9a-f]{32}$/i.test(account.trim())) stop('CLOUDFLARE_ACCOUNT_ID should be the 32-character account ID from the Cloudflare dashboard (letters a-f and digits), not a name or an email.');
 
-const NAME = { worker: 'probe-app', db: 'probe-eu', bucket: 'probe-files-eu', kv: 'probe-app-session' };
+const NAME = { worker: 'probe-app', db: 'probe-eu', bucket: 'probe-files-eu', kv: 'probe-app-session', tours: 'intus-tours', uploads: 'intus-uploads-eu' };
 const api = async (method, path, body, headers = {}) => {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
     method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined,
@@ -54,6 +54,19 @@ if (r.status === 404) {
   console.log(`Created file store ${NAME.bucket} (EU).`);
 } else if (!r.ok) fail('Reading the file store', r);
 
+// Intus: uploaded videos and photos, locked to the EU
+r = await api('GET', `/r2/buckets/${NAME.uploads}`, null, EU);
+if (r.status === 404) {
+  r = await api('POST', '/r2/buckets', { name: NAME.uploads }, EU);
+  if (!r.ok) fail('Creating the Intus upload store', r);
+  console.log(`Created upload store ${NAME.uploads} (EU).`);
+} else if (!r.ok) fail('Reading the Intus upload store', r);
+
+// Intus: the public tour store already exists (made with intus studio); only check that it is there
+r = await api('GET', `/r2/buckets/${NAME.tours}`);
+const haveTours = r.ok;
+if (!haveTours) console.log(`::notice title=Cloudflare setup::The tour store ${NAME.tours} was not found; Intus admin runs without it until it exists.`);
+
 // Session store
 r = await api('GET', '/storage/kv/namespaces?per_page=100');
 if (!r.ok) fail('Listing key-value stores', r);
@@ -73,7 +86,11 @@ writeFileSync('wrangler.jsonc', JSON.stringify({
   keep_vars: true, // secrets and variables are set in the Cloudflare dashboard and must survive deploys
   d1_databases: [{ binding: 'DB', database_name: NAME.db, database_id: db.uuid, migrations_dir: 'migrations' }],
   kv_namespaces: [{ binding: 'SESSION', id: kv.id }],
-  r2_buckets: [{ binding: 'RECORDINGS', bucket_name: NAME.bucket, jurisdiction: 'eu' }],
+  r2_buckets: [
+    { binding: 'RECORDINGS', bucket_name: NAME.bucket, jurisdiction: 'eu' },
+    { binding: 'INTUS_UPLOADS', bucket_name: NAME.uploads, jurisdiction: 'eu' },
+    ...(haveTours ? [{ binding: 'TOURS', bucket_name: NAME.tours }] : []),
+  ],
   browser: { binding: 'BROWSER' }, // headless browser for the accessibility and privacy audits
   observability: { enabled: true },
 }, null, 2));

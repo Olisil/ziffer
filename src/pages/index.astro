@@ -13,9 +13,13 @@ import AgentPulse from '../components/AgentPulse.astro';
 import { agentPulse } from '../lib/agents';
 import { auditSummary } from '../lib/audit';
 import { db } from '../lib/server';
+import { hasIntus } from '../lib/intus';
+import { me } from '../lib/users';
 
 const owner = ownerId(Astro);
 if (!owner) return Astro.redirect(url('sign-in'));
+// People with Intus choose a service once per browser session (see start.astro).
+if (!Astro.cookies.get('probe-svc')?.value && (await hasIntus(await me(Astro)).catch(() => false))) return Astro.redirect(url('start'));
 const projects = await listProjects(owner);
 if (!projects.length) return Astro.redirect(url('new'));
 const groups = await Promise.all(projects.map(async (p) => ({ p, envs: await listEnvironments(p.id) })));

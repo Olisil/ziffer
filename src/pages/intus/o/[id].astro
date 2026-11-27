@@ -1,0 +1,204 @@
+---
+// One tour: texts, uploaded material, processing (Spirula version + simplified settings), the published files.
+import IntusShell from '../../../components/IntusShell.astro';
+import { fmt } from '../../../lib/page';
+import { url } from '../../../lib/server';
+import {
+  cancelJob, cleanSettings, DEFAULT_SETTINGS, failStaleJobs, getTour, jobsOf, listUploads, QUALITY, readTourJson, requireIntus,
+  settingsOf, startJob, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, uploadsBucket, versionsFor,
+} from '../../../lib/intus';
+
+const user = await requireIntus(Astro);
+if (user instanceof Response) return user;
+const tid = String(Astro.params.id);
+let t = await getTour(user, tid);
+if (!t) return new Response('Not found', { status: 404 });
+let notice = Astro.url.searchParams.get('new') ? 'Tour created. Upload the 360 video or photos next.' : '', error = '';
+const versions = await versionsFor(user);
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  try {
+    switch (String(f.get('action'))) {
+      case 'texts':
+        await updateTour(user, tid, { title: String(f.get('title') || ''), subtitle: String(f.get('subtitle') || ''), eyebrow: String(f.get('eyebrow') || ''), lang: String(f.get('lang') || 'sv') });
+        notice = t.published ? 'Saved. The published tour shows the new texts now.' : 'Saved.';
+        break;
+      case 'process': {
+        const s = cleanSettings(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
+        for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth'] as const) s[k] = f.get(k) === 'on';
+        await startJob(user, tid, String(f.get('version') || ''), s);
+        notice = 'Processing started. You can leave this page; the tour is published when it is done.';
+        break;
+      }
+      case 'cancel': await cancelJob(user, String(f.get('job') || '')); notice = 'Processing cancelled.'; break;
+    }
+  } catch (e: any) { error = e.message; }
+  t = (await getTour(user, tid))!;
+}
+await failStaleJobs().catch(() => {});
+const uploads = await listUploads(tid);
+const jobs = await jobsOf(tid);
+const job = jobs[0] ?? null;
+const active = job && (job.status === 'queued' || job.status === 'running');
+const s = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;
+const tj = t.published ? await readTourJson(tid).catch(() => null) : null;
+const files = t.published ? await tourFiles(tid).catch(() => []) : [];
+const rooms: { name?: string; id?: string }[] = Array.isArray(tj?.map?.rooms) ? tj.map.rooms : [];
+const startRoom = rooms.find((r) => r.id === tj?.map?.startRoom)?.name;
+const stepIndex = job?.step ? STEPS.findIndex(([k]) => k === job.step) : -1;
+const size = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
+const tone: Record<string, string> = { ready: 'pro', failed: 'bad', processing: 'live', queued: 'live', draft: '' };
+const step = !uploads.some((u) => u.status === 'done') ? 2 : t.published ? 4 : 3;
+---
+<IntusShell user={user} title={t.title} tab="tours" eyebrow={`${t.subtitle || 'Tour'} · ?t=${t.id}`}>
+  <div slot="actions" class="z-intus-actions">
+    <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>
+    {t.published ? <a class="z-btn z-btn-primary" href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
+  </div>
+  <a class="z-back" href={url('intus')}>← All tours</a>
+  {notice && <p class="z-flash" role="status">{notice}</p>}
+  {error && <p class="z-flash bad" role="alert">{error}</p>}
+  {!t.published && (
+    <ol class="z-intus-steps" aria-label="Steps">
+      <li class="done"><b>1</b> Describe the home</li>
+      <li aria-current={step === 2 ? 'step' : undefined} class:list={[{ done: step > 2 }]}><b>2</b> Upload video or photos</li>
+      <li aria-current={step === 3 ? 'step' : undefined}><b>3</b> Process and publish</li>
+    </ol>
+  )}
+
+  {t.published ? (
+    <section class="z-card z-intus-link">
+      <div><span class="z-kpi-label">Tour link</span><a class="z-intus-url" href={tourLink(t.id)} target="_blank" rel="noopener">{tourLink(t.id)}</a></div>
+      <button class="z-btn z-btn-secondary" type="button" data-copy={tourLink(t.id)}>Copy link</button>
+      <small class="muted">Give this link to the broker. It goes into the broker system's field for 3D or virtual tours.</small>
+    </section>
+  ) : null}
+
+  <section class="z-grid z-row-2-1">
+    <div class="z-intus-col">
+      {/* ---------------- material ---------------- */}
+      <section class="z-card" id="material">
+        <div class="z-card-head"><span class="z-card-title">Video and photos</span></div>
+        <p class="muted z-card-sub">360 video from the walk-through (.OSV, .INSV, .MP4) or photos. Several files are fine.</p>
+        {!uploadsBucket() && <p class="z-flash bad">The upload store is not connected to this deployment (INTUS_UPLOADS).</p>}
+        <ul class="z-intus-files" data-uploads>
+          {uploads.map((u) => (
+            <li data-upload={u.id}>
+              <span class="grow"><b>{u.name}</b><small class="muted">{size(u.size)} · {u.status === 'done' ? 'uploaded' : 'not finished – upload it again'}</small></span>
+              {!active && <button class="z-link" type="button" data-remove={u.id}>Remove</button>}
+            </li>
+          ))}
+        </ul>
+        {!active && uploadsBucket() && (
+          <label class="z-dropzone" data-drop>
+            <input type="file" multiple accept=".osv,.insv,.360,.mp4,.mov,.m4v,.mkv,.jpg,.jpeg,.png,.tif,.tiff,.heic,.dng,.webp,video/*,image/*" hidden data-files />
+            <b>Drop files here or click to choose</b>
+            <small class="muted">Large videos upload in parts; keep this page open until every file says uploaded.</small>
+          </label>
+        )}
+        <div class="z-intus-queue" data-queue hidden></div>
+      </section>
+
+      {/* ---------------- processing ---------------- */}
+      <section class="z-card" id="processing">
+        <div class="z-card-head"><span class="z-card-title">Processing</span>{job && <span class="muted">Spirula {job.version_id}</span>}</div>
+        {active ? (
+          <div class="z-intus-job" data-job={job!.id} data-tour={t.id}>
+            <div class="z-intus-bar"><i style={`width:${Math.round(job!.progress * 100)}%`} data-bar></i></div>
+            <p><b data-state>{job!.status === 'queued' ? 'Waiting for a GPU…' : `${STEPS[Math.max(0, stepIndex)]?.[1] ?? 'Starting'} · ${Math.round(job!.progress * 100)}%`}</b></p>
+            <ol class="z-intus-joblist">
+              {STEPS.map(([k, label], i) => <li data-step={k} class:list={[{ done: stepIndex > i, now: stepIndex === i }]}>{label}</li>)}
+            </ol>
+            <details class="z-intus-log"><summary class="z-link">Show the log</summary><pre data-log>{job!.log.split('\n').slice(-40).join('\n')}</pre></details>
+            <form method="post"><input type="hidden" name="action" value="cancel" /><input type="hidden" name="job" value={job!.id} /><button class="z-btn z-btn-danger" type="submit">Cancel processing</button></form>
+          </div>
+        ) : (
+          <form method="post" class="z-intus-process">
+            <input type="hidden" name="action" value="process" />
+            {job?.status === 'failed' && <p class="z-flash bad">The last processing failed: {job.error}</p>}
+            {job?.status === 'done' && <p class="muted">Last processed {fmt.date(job.finished ?? job.created)} with Spirula {job.version_id}. Processing again replaces the tour's files and keeps its rooms.</p>}
+            <label class="z-field">Spirula version
+              <select class="z-select" name="version">{versions.map((v) => <option value={v.id} selected={(t!.version_id ?? '') === v.id || (!t!.version_id && !!v.is_default)}>{v.label}{v.is_default ? ' (default)' : ''}{v.status === 'testing' ? ' – testing' : ''}</option>)}</select>
+              {versions.length > 1 && <small>Newer versions may give better detail; the default is the tested one.</small>}
+            </label>
+            <fieldset class="z-fieldset">
+              <legend>Detail</legend>
+              <div class="z-radio-cards z-three">
+                {(Object.keys(QUALITY) as (keyof typeof QUALITY)[]).map((q) => (
+                  <label class="z-radio-card"><input type="radio" name="quality" value={q} checked={s.quality === q} /><span><b>{QUALITY[q].label}</b><small class="muted">{QUALITY[q].note}</small></span></label>
+                ))}
+              </div>
+            </fieldset>
+            <label class="z-opt"><input type="checkbox" name="removePeople" checked={s.removePeople} /><span><b>Remove the person filming</b><small class="muted">Masks people, hands and shadows so they don't become ghosts in the tour.</small></span></label>
+            <label class="z-opt"><input type="checkbox" name="depth" checked={s.depth} /><span><b>Smooth walls and ceilings</b><small class="muted">Depth and normal maps help plain white surfaces. Adds a few minutes.</small></span></label>
+            <details class="z-intus-adv">
+              <summary class="z-link">More settings</summary>
+              <div class="z-intus-grid">
+                <label class="z-field">Remove these<input class="z-input" name="removeText" value={s.removeText} /><small>Separated by semicolons.</small></label>
+                <label class="z-field">Frames per second<input class="z-input" type="number" name="fps" min="1" max="6" step="0.5" value={s.fps} /></label>
+                <label class="z-opt"><input type="checkbox" name="adaptive" checked={s.adaptive} /><span>More frames where you move fast or close</span></label>
+                <label class="z-opt"><input type="checkbox" name="skipBlurry" checked={s.skipBlurry} /><span>Skip blurry frames</span></label>
+                <label class="z-field">Clean-up of haze<select class="z-select" name="floaters">{(['off', 'mild', 'moderate'] as const).map((x) => <option value={x} selected={s.floaters === x}>{{ off: 'Off', mild: 'Mild (recommended)', moderate: 'Moderate' }[x]}</option>)}</select></label>
+                <label class="z-field">Phone version, % of the splats<input class="z-input" type="number" name="lite" min="15" max="60" value={s.lite} /></label>
+                <label class="z-field">Keep this far from the walk (m)<input class="z-input" type="number" name="crop" min="2" max="20" step="0.5" value={s.crop} /></label>
+                <label class="z-field">Eye height (m)<input class="z-input" type="number" name="eyeHeight" min="1.2" max="2" step="0.05" value={s.eyeHeight} /></label>
+                <label class="z-field">Use the video from<input class="z-input" name="start" value={s.start} placeholder="0:00" /></label>
+                <label class="z-field">…until<input class="z-input" name="end" value={s.end} placeholder="end" /></label>
+              </div>
+            </details>
+            <div class="z-intus-go">
+              <button class="z-btn z-btn-primary" type="submit" disabled={!uploads.some((u) => u.status === 'done') || !versions.length}>Start processing</button>
+              <small class="muted">Runs on a GPU in the cloud: frames, masks, camera positions, depth, training and the walkable tour.</small>
+            </div>
+          </form>
+        )}
+        {jobs.length > 1 && (
+          <details class="z-intus-history"><summary class="z-link">Earlier processing · {jobs.length - 1}</summary>
+            <ul class="z-activity">{jobs.slice(1).map((j) => <li><span class="grow">Spirula {j.version_id} · {QUALITY[settingsOf(j.settings).quality].label}</span><span class="muted">{j.status} · {fmt.date(j.created)}</span></li>)}</ul>
+          </details>
+        )}
+      </section>
+    </div>
+
+    <div class="z-intus-col">
+      {/* ---------------- texts ---------------- */}
+      <section class="z-card">
+        <div class="z-card-head"><span class="z-card-title">Texts on the start screen</span></div>
+        <form method="post" class="z-form">
+          <input type="hidden" name="action" value="texts" />
+          <label class="z-field">Title<input class="z-input" name="title" value={t.title} required maxlength="120" /></label>
+          <label class="z-field">Address<input class="z-input" name="subtitle" value={t.subtitle ?? ''} maxlength="160" /></label>
+          <label class="z-field">Label above the title<input class="z-input" name="eyebrow" value={t.eyebrow ?? ''} maxlength="80" /></label>
+          <label class="z-field">Language<select class="z-select" name="lang"><option value="sv" selected={t.lang !== 'en'}>Svenska</option><option value="en" selected={t.lang === 'en'}>English</option></select></label>
+          <div><button class="z-btn z-btn-secondary" type="submit">Save texts</button></div>
+        </form>
+      </section>
+
+      {/* ---------------- rooms ---------------- */}
+      <section class="z-card">
+        <div class="z-card-head"><span class="z-card-title">Rooms and floor map</span></div>
+        {!t.published ? <p class="muted">Rooms are found automatically when the tour is processed. You name them afterwards.</p> : rooms.length ? (
+          <>
+            <ul class="z-intus-rooms">{rooms.map((r) => <li>{r.name || <span class="muted">unnamed</span>}{r.name && r.name === startRoom ? <span class="z-chip pro">start</span> : null}</li>)}</ul>
+          </>
+        ) : <p class="muted">No floor map in this tour yet.</p>}
+        <p class="muted z-intus-soon">Naming rooms, start points and room shapes moves here from intus studio in the next step (web studio).</p>
+      </section>
+
+      {/* ---------------- files ---------------- */}
+      {t.published ? (
+        <section class="z-card">
+          <div class="z-card-head"><span class="z-card-title">Published files</span></div>
+          <ul class="z-intus-files">{files.map((f) => <li><span class="grow z-mono-sm">{f.name}</span><span class="muted">{size(f.size)}</span></li>)}</ul>
+          {t.imported ? <p class="muted z-intus-soon">Made with intus studio before Intus admin; upload the video here to process it again.</p> : null}
+        </section>
+      ) : null}
+    </div>
+  </section>
+</IntusShell>
+
+<script>
+  import { initTourPage } from '../../../scripts/intus-tour';
+  initTourPage();
+</script>

@@ -1,0 +1,51 @@
+---
+// Intus admin home: every tour this person can see.
+import IntusShell from '../../components/IntusShell.astro';
+import { fmt } from '../../lib/page';
+import { url } from '../../lib/server';
+import { failStaleJobs, importFromStore, listTours, requireIntus, STATUS_LABEL, tourLink, toursBucket } from '../../lib/intus';
+import { isServiceOwner } from '../../lib/users';
+
+const user = await requireIntus(Astro);
+if (user instanceof Response) return user;
+const imported = isServiceOwner(user) ? await importFromStore(user).catch(() => 0) : 0;
+await failStaleJobs().catch(() => {});
+const tours = await listTours(user);
+const owner = isServiceOwner(user);
+const tone: Record<string, string> = { ready: 'pro', failed: 'bad', processing: 'live', queued: 'live', draft: '' };
+---
+<IntusShell user={user} title="Tours" tab="tours" eyebrow={owner ? 'Intus admin · all tours' : 'Intus admin'}>
+  <a slot="actions" class="z-btn z-btn-primary" href={url('intus/new')}>+ New tour</a>
+  {imported > 0 && <p class="z-flash" role="status">{imported === 1 ? '1 tour' : `${imported} tours`} found in the tour store and added to the list.</p>}
+  {!toursBucket() && <p class="z-flash bad" role="alert">The tour store is not connected to this deployment (TOURS). Tours can be listed, but not published or edited.</p>}
+  {tours.length === 0 ? (
+    <section class="z-card z-intus-empty">
+      <b>No tours yet</b>
+      <p class="muted">A tour starts with a 360 video (or photos) walked through the home. Upload it, and Intus makes the walkable tour and its link.</p>
+      <a class="z-btn z-btn-primary" href={url('intus/new')}>Make the first tour</a>
+    </section>
+  ) : (
+    <div class="z-ov-grid">
+      {tours.map((t) => (
+        <article class="z-ov-card z-intus-card">
+          <a class="z-ov-cover" href={url(`intus/o/${t.id}`)} aria-label={`Open ${t.title}`}></a>
+          <header class="z-ov-head">
+            <span class="z-ov-mono tour">{t.title.trim().charAt(0).toUpperCase()}</span>
+            <span class="z-ov-name"><b>{t.title}</b><span class="muted">{t.subtitle || t.id}</span></span>
+            <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>
+          </header>
+          <dl class="z-ov-kpis">
+            <div><dt>Link</dt><dd class="z-mono-sm">?t={t.id}</dd></div>
+            <div><dt>Updated</dt><dd>{fmt.date(t.updated)}</dd></div>
+            {owner && <div><dt>Owner</dt><dd>{t.owner_name ?? '—'}</dd></div>}
+            {t.company && <div><dt>Company</dt><dd>{t.company}</dd></div>}
+          </dl>
+          <footer class="z-ov-links">
+            <a href={url(`intus/o/${t.id}`)}>Details</a>
+            {t.published ? <a href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
+          </footer>
+        </article>
+      ))}
+    </div>
+  )}
+</IntusShell>

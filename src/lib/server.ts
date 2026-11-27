@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import type { APIContext, AstroGlobal } from 'astro';
 
-export type Env = { DB: D1Database; RECORDINGS?: R2Bucket; ZIFFER_DEV_USER?: string };
+export type Env = { DB: D1Database; RECORDINGS?: R2Bucket; TOURS?: R2Bucket; INTUS_UPLOADS?: R2Bucket; ZIFFER_DEV_USER?: string };
 export const db = () => (env as unknown as Env).DB;
 
 /** Base path from Webflow Cloud's mount (e.g. "/app"), never with a trailing slash. */

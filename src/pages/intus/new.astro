@@ -1,0 +1,31 @@
+---
+// A new tour: its texts first, then the material on the tour's own page.
+import IntusShell from '../../components/IntusShell.astro';
+import { url } from '../../lib/server';
+import { accessRow, brandOf, createTour, requireIntus } from '../../lib/intus';
+
+const user = await requireIntus(Astro);
+if (user instanceof Response) return user;
+let error = '';
+const brand = brandOf(await accessRow(user.id).catch(() => null));
+const v = { title: '', subtitle: '', eyebrow: brand.eyebrow ?? '', lang: 'sv', name: '' };
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  for (const k of Object.keys(v) as (keyof typeof v)[]) v[k] = String(f.get(k) || '');
+  try { return Astro.redirect(url(`intus/o/${await createTour(user, v)}?new=1`)); } catch (e: any) { error = e.message; }
+}
+---
+<IntusShell user={user} title="New tour" tab="new" eyebrow="Intus admin · step 1 of 3">
+  <ol class="z-intus-steps" aria-label="Steps">
+    <li aria-current="step"><b>1</b> Describe the home</li><li><b>2</b> Upload video or photos</li><li><b>3</b> Process and publish</li>
+  </ol>
+  {error && <p class="z-flash bad" role="alert">{error}</p>}
+  <form method="post" class="z-card z-form z-intus-new">
+    <label class="z-field">Title<input class="z-input" name="title" value={v.title} required maxlength="120" placeholder="e.g. Villa Ekbacken" autofocus /><small>Shown large on the tour's start screen.</small></label>
+    <label class="z-field">Address<input class="z-input" name="subtitle" value={v.subtitle} maxlength="160" placeholder="Ekbacksvägen 12, Bromma" /></label>
+    <label class="z-field">Label above the title<input class="z-input" name="eyebrow" value={v.eyebrow} maxlength="80" placeholder="Broker firm" /><small>Usually the broker. Your company's label is filled in.</small></label>
+    <label class="z-field">Language of the tour<select class="z-select" name="lang"><option value="sv" selected={v.lang !== 'en'}>Svenska</option><option value="en" selected={v.lang === 'en'}>English</option></select></label>
+    <label class="z-field">Link name <span class="muted">(optional)</span><input class="z-input" name="name" value={v.name} maxlength="50" placeholder="made from the title" pattern="[a-z0-9-]*" /><small>The tour opens at …?t=link-name. Small letters, digits and dashes.</small></label>
+    <div><button class="z-btn z-btn-primary" type="submit">Continue to upload</button></div>
+  </form>
+</IntusShell>

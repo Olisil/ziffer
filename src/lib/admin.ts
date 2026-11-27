@@ -52,8 +52,9 @@ export async function serviceStats() {
 }
 
 export async function adminUsers() {
-  return all<{ id: string; email: string | null; name: string | null; image_url: string | null; plan: string; created: number; last_seen: number | null; projects: number; owns: number; pro_in: number }>(
+  return all<{ id: string; email: string | null; name: string | null; image_url: string | null; plan: string; created: number; last_seen: number | null; projects: number; owns: number; pro_in: number; intus: number | null }>(
     `SELECT u.*, (SELECT COUNT(*) FROM project_members m WHERE m.user_id = u.id) AS projects,
+            (SELECT a.enabled FROM intus_access a WHERE a.user_id = u.id) AS intus,
             (SELECT COUNT(*) FROM project_members m WHERE m.user_id = u.id AND m.role = 'owner') AS owns,
             (SELECT COUNT(*) FROM project_members m WHERE m.user_id = u.id AND m.access = 'pro') AS pro_in
        FROM users u ORDER BY u.plan = 'owner' DESC, u.last_seen DESC`);

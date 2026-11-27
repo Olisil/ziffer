@@ -16,3 +16,20 @@ npm run dev
 
 ## Install on a site
 `<script defer src="https://probe.nassau.se/app/z.js" data-site="zs_…"></script>`. The site key is under **Settings** for each environment.
+
+## Intus admin
+
+People with Intus choose between **Intus admin** and **Probe** after signing in (`/start`); the waffle menu at the top left switches between them. Intus admin lives at `/app/intus` in this app and uses the same sign-in, database and design system.
+
+- **Who has it:** the service owner always. Others get it under **Admin → People & plans → (person) → Intus**, where company, country, graphic profile and the Spirula versions they may use are set too. People in the same company see each other's tours.
+- **Spirula versions:** **Admin → Intus**. Each version is a worker image (`ghcr.io/olisil/intus-worker:spirula-<tag>`) and, on the GPU cloud, an endpoint. *testing* versions are only offered to the owner and to people who have been given them.
+- **Tours:** made before Intus admin (with intus studio) appear automatically for the service owner, read from the tour store.
+- **Processing:** a new tour gets its videos/photos uploaded in 32 MB parts to the EU upload store, then a job is queued. A GPU worker (the `worker/` folder in the Intus repo) claims it through `/app/api/intus-worker/*`, runs Spirula and `publish_tour.py`, and writes the tour files into the tour store. Processing an existing tour again keeps its rooms (they come from its current `tour.json`).
+
+### Setup on Cloudflare (probe-app)
+1. `cloudflare/setup.mjs` creates the EU upload store `intus-uploads-eu` and binds it as `INTUS_UPLOADS`, and binds the existing tour store `intus-tours` as `TOURS`. The migration `0015_intus.sql` runs on deploy.
+2. Secret `INTUS_WORKER_KEY`: a random value of 24+ characters (e.g. `openssl rand -hex 24`). The GPU workers get the same value.
+3. Optional variable `INTUS_APP_URL` if the viewer moves (default `https://nassauweb.webflow.io/intus`).
+4. GPU cloud (RunPod serverless): secret `RUNPOD_API_KEY`, and the endpoint id of each version under Admin → Intus. Without an endpoint, a job waits for any polling worker of that version.
+
+Admin → Intus shows which of these are connected. The Webflow Cloud deployment has no access to the tour store, so Intus admin needs the Cloudflare one.

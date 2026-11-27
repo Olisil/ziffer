@@ -7,6 +7,8 @@ import { db, rangeOf, rangeQuery, url, type Environment, type Project } from '..
 import { isServiceOwner, me } from '../lib/users';
 import { newsFor } from '../lib/news';
 import WhatsNew from './WhatsNew.astro';
+import Waffle from './Waffle.astro';
+import { hasIntus } from '../lib/intus';
 
 interface Props {
   projects: Project[];
@@ -32,6 +34,7 @@ const noRange = (k: string) => k === 'settings' || k === 'versions' || k === 'au
 const viewer = await me(Astro).catch(() => null);
 const unread = viewer ? ((await db().prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').bind(viewer.id).first<{ n: number }>())?.n ?? 0) : 0;
 const admin = isServiceOwner(viewer);
+const withIntus = await hasIntus(viewer).catch(() => false);
 const news = await newsFor(viewer, projects).catch(() => null);
 const kindLabel = (k: string) => (k === 'web' ? 'Web' : 'Virtual tour');
 const initial = (s?: string) => (s || '?').trim().charAt(0).toUpperCase();
@@ -43,6 +46,7 @@ if (projects.length) {
 }
 ---
 <header class="z-app-header">
+  {withIntus && <Waffle current="probe" />}
   <a class="z-logo" href={url('')} aria-label="Probe home">
     <Logo id="app-header" height={34} class="z-logo-full" />
     <Logo id="app-header-mark" height={28} symbolOnly class="z-logo-mark" />

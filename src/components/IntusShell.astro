@@ -1,0 +1,40 @@
+---
+// Page frame for Intus admin: the same header pattern and design system as Probe, with Intus' own views.
+import App from '../layouts/App.astro';
+import Waffle from './Waffle.astro';
+import Icon from './Icon.astro';
+import { UserButton } from '@clerk/astro/components';
+import { url } from '../lib/server';
+import { isServiceOwner, type User } from '../lib/users';
+import { isDevUser } from '../lib/page';
+interface Props { user: User; title: string; tab?: 'tours' | 'new'; eyebrow?: string }
+const { user, title, tab, eyebrow } = Astro.props;
+const tabs = [['tours', 'Tours', 'intus'], ['new', 'New tour', 'intus/new']] as const;
+---
+<App title={`${title} · Intus`}>
+  <header class="z-app-header z-intus-header">
+    <Waffle current="intus" />
+    <a class="z-logo z-intus-logo" href={url('intus')} aria-label="Intus admin home">
+      <span class="z-intus-word">Intus</span><span class="z-intus-tag">admin · by Nassau</span>
+    </a>
+    <nav class="z-tabs" aria-label="Views">
+      {tabs.map(([k, label, p]) => (
+        <a class="z-tab" href={url(p)} aria-current={tab === k ? 'page' : undefined}>{k === 'tours' ? <Icon name="overview" /> : <span class="z-tab-plus" aria-hidden="true">+</span>}<span class="z-tab-label">{label}</span></a>
+      ))}
+    </nav>
+    <div class="z-spacer"></div>
+    {isServiceOwner(user) && <a class="z-chip z-admin-link" href={url('admin/intus')}>Admin</a>}
+    <button class="z-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark mode">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5" /><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" /></svg>
+    </button>
+    {isDevUser() ? <span class="z-chip" title="Local development user">dev</span> : <UserButton afterSignOutUrl={url('sign-in')} />}
+  </header>
+  <main class="z-main z-intus">
+    <div class="z-title-row">
+      <div>{eyebrow && <div class="z-eyebrow">{eyebrow}</div>}<h1 class="z-h1">{title}</h1></div>
+      <div class="z-spacer"></div>
+      <slot name="actions" />
+    </div>
+    <slot />
+  </main>
+</App>

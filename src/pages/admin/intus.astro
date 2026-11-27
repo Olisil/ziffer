@@ -1,0 +1,111 @@
+---
+// Service owner: Spirula versions, who has Intus, and the processing queue.
+import AdminShell from '../../components/AdminShell.astro';
+import { requireOwner } from '../../lib/admin';
+import { fmt } from '../../lib/page';
+import { db, url } from '../../lib/server';
+import { env } from 'cloudflare:workers';
+import { failStaleJobs, listVersions, saveVersion, toursBucket, uploadsBucket, type Job } from '../../lib/intus';
+
+const user = await requireOwner(Astro);
+if (user instanceof Response) return user;
+let notice = '', error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  try {
+    await saveVersion(user, {
+      id: String(f.get('id') || '').trim(), label: String(f.get('label') || ''), image: String(f.get('image') || ''), endpoint: String(f.get('endpoint') || ''),
+      status: String(f.get('status') || 'testing'), isDefault: f.get('isDefault') === 'on', notes: String(f.get('notes') || ''),
+    });
+    notice = 'Version saved.';
+  } catch (e: any) { error = e.message; }
+}
+await failStaleJobs().catch(() => {});
+const versions = await listVersions();
+const people = (await db().prepare(`SELECT a.*, COALESCE(u.name, u.email) AS who, (SELECT COUNT(*) FROM intus_tours t WHERE t.owner_id = a.user_id) AS tours
+    FROM intus_access a LEFT JOIN users u ON u.id = a.user_id WHERE a.enabled = 1 ORDER BY a.updated DESC`).all<any>()).results;
+const jobs = (await db().prepare(`SELECT j.*, t.title FROM intus_jobs j LEFT JOIN intus_tours t ON t.id = j.tour_id ORDER BY j.created DESC LIMIT 25`).all<Job & { title: string }>()).results;
+const usage = (await db().prepare(`SELECT version_id, COUNT(*) AS n, SUM(status = 'done') AS ok FROM intus_jobs GROUP BY version_id`).all<{ version_id: string; n: number; ok: number }>()).results;
+const E = env as any;
+const setup = [
+  ['Tour store (TOURS → intus-tours)', !!toursBucket()],
+  ['Upload store (INTUS_UPLOADS → intus-uploads-eu)', !!uploadsBucket()],
+  ['Worker key (INTUS_WORKER_KEY)', String(E.INTUS_WORKER_KEY || '').length >= 24],
+  ['GPU cloud key (RUNPOD_API_KEY)', !!E.RUNPOD_API_KEY],
+] as const;
+const statusLabel: Record<string, string> = { queued: 'Queued', running: 'Processing', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' };
+---
+<AdminShell user={user} title="Intus" tab="intus" eyebrow="Intus admin · Nassau">
+  {notice && <p class="z-flash" role="status">{notice}</p>}
+  {error && <p class="z-flash bad" role="alert">{error}</p>}
+  <section class="z-admin-kpis">
+    {setup.map(([label, ok]) => <div class="z-akpi"><span>{label}</span><b>{ok ? 'Connected' : 'Missing'}</b><small>{ok ? '✓' : 'See the README, Intus section'}</small></div>)}
+  </section>
+
+  <section class="z-card">
+    <div class="z-card-head"><span class="z-card-title">Spirula versions</span></div>
+    <p class="muted z-card-sub">Each version is a worker image. People get the default unless you pick versions for them under People &amp; plans.</p>
+    <div class="z-table-wrap"><table class="z-table">
+      <thead><tr><th>Version</th><th>Status</th><th>Image</th><th>GPU endpoint</th><th class="num">Jobs</th><th></th></tr></thead>
+      <tbody>{versions.map((v) => {
+        const u = usage.find((x) => x.version_id === v.id);
+        return (
+          <tr>
+            <td><b>{v.label}</b> <span class="muted">{v.id}</span> {v.is_default ? <span class="z-chip pro">default</span> : null}{v.notes && <div class="muted" style="font-size:12px">{v.notes}</div>}</td>
+            <td><span class:list={['z-chip', { pro: v.status === 'active' }]}>{v.status}</span></td>
+            <td class="z-mono-sm">{v.image || '—'}</td>
+            <td class="z-mono-sm">{v.endpoint || <span class="muted">none – waits for a polling worker</span>}</td>
+            <td class="num">{u ? `${u.ok ?? 0} / ${u.n}` : '0'}</td>
+            <td><details class="z-inline-edit"><summary class="z-link">Edit</summary>
+              <form method="post" class="z-form z-version-form">
+                <input type="hidden" name="id" value={v.id} />
+                <label class="z-field">Name<input class="z-input" name="label" value={v.label} /></label>
+                <label class="z-field">Worker image<input class="z-input" name="image" value={v.image ?? ''} /></label>
+                <label class="z-field">GPU endpoint id<input class="z-input" name="endpoint" value={v.endpoint ?? ''} /></label>
+                <label class="z-field">Status<select class="z-select" name="status">{['active', 'testing', 'retired'].map((s) => <option value={s} selected={v.status === s}>{s}</option>)}</select></label>
+                <label class="z-field">Notes<input class="z-input" name="notes" value={v.notes ?? ''} /></label>
+                <label class="z-opt"><input type="checkbox" name="isDefault" checked={!!v.is_default} /><span>Default version</span></label>
+                <button class="z-btn z-btn-primary" type="submit">Save</button>
+              </form>
+            </details></td>
+          </tr>
+        );
+      })}</tbody>
+    </table></div>
+    <details class="z-inline-edit" style="margin-top:14px">
+      <summary class="z-btn z-btn-secondary">+ Add a version</summary>
+      <form method="post" class="z-form z-version-form">
+        <label class="z-field">Version id<input class="z-input" name="id" placeholder="v2026.12.03" required /><small>The Spirula release tag.</small></label>
+        <label class="z-field">Name<input class="z-input" name="label" placeholder="Spirula 2026.12.03" /></label>
+        <label class="z-field">Worker image<input class="z-input" name="image" placeholder="ghcr.io/olisil/intus-worker:spirula-v2026.12.03" /></label>
+        <label class="z-field">GPU endpoint id<input class="z-input" name="endpoint" /><small>Leave empty until the image runs on the GPU cloud.</small></label>
+        <label class="z-field">Status<select class="z-select" name="status"><option value="testing">testing – only you and people you choose</option><option value="active">active</option></select></label>
+        <label class="z-field">Notes<input class="z-input" name="notes" /></label>
+        <label class="z-opt"><input type="checkbox" name="isDefault" /><span>Make it the default</span></label>
+        <button class="z-btn z-btn-primary" type="submit">Add version</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="z-grid z-row-2-1" style="margin-top:16px">
+    <div class="z-card">
+      <div class="z-card-head"><span class="z-card-title">Processing</span><span class="muted">The latest 25 jobs</span></div>
+      {jobs.length === 0 ? <p class="muted">Nothing processed yet.</p> : (
+        <div class="z-table-wrap"><table class="z-table">
+          <thead><tr><th>Tour</th><th>Version</th><th>Status</th><th>Step</th><th>Worker</th><th>Started</th></tr></thead>
+          <tbody>{jobs.map((j) => (
+            <tr><td><a href={url(`intus/o/${j.tour_id}`)}><b>{j.title || j.tour_id}</b></a></td><td>{j.version_id}</td>
+              <td><span class:list={['z-chip', { pro: j.status === 'done', bad: j.status === 'failed' }]}>{statusLabel[j.status]}</span></td>
+              <td>{j.step ?? '—'} {j.status === 'running' ? `· ${Math.round(j.progress * 100)}%` : ''}</td><td class="z-mono-sm">{j.worker ?? '—'}</td><td>{fmt.date(j.started ?? j.created)}</td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </div>
+    <div class="z-card">
+      <div class="z-card-head"><span class="z-card-title">People with Intus</span></div>
+      {people.length === 0 ? <p class="muted">Only you so far. Give access under <a href={url('admin/users')}>People &amp; plans</a>.</p> : (
+        <ul class="z-activity">{people.map((p) => <li><a class="grow" href={url(`admin/users/${p.user_id}#intus`)}>{p.who}</a><span class="muted">{p.company ?? ''} · {p.tours} tours</span></li>)}</ul>
+      )}
+    </div>
+  </section>
+</AdminShell>

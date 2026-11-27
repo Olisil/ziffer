@@ -1,0 +1,49 @@
+---
+// After signing in, people with Intus pick where to go: Intus admin or Probe.
+// The choice is remembered for the browser session, so the Probe logo keeps leading to Probe.
+import App from '../layouts/App.astro';
+import Logo from '../components/Logo.astro';
+import { hasIntus } from '../lib/intus';
+import { url } from '../lib/server';
+import { me } from '../lib/users';
+import { UserButton } from '@clerk/astro/components';
+import { isDevUser } from '../lib/page';
+
+const SVC_COOKIE = 'probe-svc';
+const u = await me(Astro);
+if (!u) return Astro.redirect(url('sign-in'));
+const intus = await hasIntus(u);
+const go = Astro.url.searchParams.get('go');
+if (!intus || go === 'probe' || go === 'intus') {
+  const where = intus && go === 'intus' ? 'intus' : 'probe';
+  Astro.cookies.set(SVC_COOKIE, where, { path: '/', httpOnly: true, sameSite: 'lax', secure: Astro.url.protocol === 'https:' });
+  return Astro.redirect(where === 'intus' ? url('intus') : url(''));
+}
+const first = (u.name || u.email || '').split(/[\s@]/)[0];
+---
+<App title="Choose a service">
+  <header class="z-app-header z-start-header">
+    <a class="z-logo" href={url('start')} aria-label="Nassau services"><Logo id="start" height={34} /></a>
+    <div class="z-spacer"></div>
+    {isDevUser() ? <span class="z-chip">dev</span> : <UserButton afterSignOutUrl={url('sign-in')} />}
+  </header>
+  <main class="z-main z-start">
+    <div class="z-eyebrow">Signed in{first ? ` as ${first}` : ''}</div>
+    <h1 class="z-h1">Where do you want to go?</h1>
+    <div class="z-start-grid">
+      <a class="z-start-card intus" href={url('start?go=intus')}>
+        <span class="z-waffle-mark intus big" aria-hidden="true">I</span>
+        <b>Intus admin</b>
+        <span class="muted">Make virtual tours from 360 video, manage rooms, texts and links.</span>
+        <span class="z-btn z-btn-primary">Open Intus admin</span>
+      </a>
+      <a class="z-start-card probe" href={url('start?go=probe')}>
+        <span class="z-waffle-mark probe big" aria-hidden="true">P</span>
+        <b>Probe</b>
+        <span class="muted">Statistics for websites and tours: visitors, heatmaps, sessions and audits.</span>
+        <span class="z-btn z-btn-secondary">Open Probe</span>
+      </a>
+    </div>
+    <p class="muted z-start-note">Switch at any time with the <svg class="z-waffle-inline" width="14" height="14" viewBox="0 0 18 18" fill="currentColor" aria-label="waffle">{[3, 9, 15].flatMap((y) => [3, 9, 15].map((x) => <circle cx={x} cy={y} r="1.7" />))}</svg> menu at the top left.</p>
+  </main>
+</App>
