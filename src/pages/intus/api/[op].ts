@@ -3,9 +3,10 @@
 //   PUT  upload-part     ?id&n   (body = the part)    → { n, etag }
 //   POST upload-complete { id, parts: [{ n, etag }] }
 //   POST upload-remove   { id }
-//   GET  status          ?tour                        → the tour, its latest job and its uploads (for live progress)
+//   GET  status          ?tour                        → the tour, its latest job (with its previews) and its uploads (for live progress)
+//   GET  preview         ?job&step                    → a job's picture of one step (JPEG)
 import type { APIRoute } from 'astro';
-import { completeUpload, failStaleJobs, getTour, hasIntus, latestJob, listUploads, removeUpload, startUpload, uploadPart } from '../../../lib/intus';
+import { completeUpload, failStaleJobs, getPreview, getTour, hasIntus, latestJob, listPreviews, listUploads, removeUpload, startUpload, uploadPart } from '../../../lib/intus';
 import { me } from '../../../lib/users';
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -41,9 +42,14 @@ export const ALL: APIRoute = async (ctx) => {
       const ups = await listUploads(t.id);
       return json({
         tour: { id: t.id, status: t.status, published: !!t.published },
-        job: j && { id: j.id, status: j.status, step: j.step, progress: j.progress, error: j.error, log: j.log.split('\n').slice(-40).join('\n'), started: j.started, finished: j.finished, version: j.version_id },
+        job: j && { id: j.id, status: j.status, step: j.step, progress: j.progress, error: j.error, log: j.log.split('\n').slice(-40).join('\n'), started: j.started, finished: j.finished, version: j.version_id, previews: await listPreviews(j.id).catch(() => []) },
         uploads: ups.map((x) => ({ id: x.id, name: x.name, size: x.size, status: x.status })),
       });
+    }
+    if (op === 'preview' && m === 'GET') {
+      const o = await getPreview(u, String(sp.get('job') || ''), String(sp.get('step') || ''));
+      if (!o) return json({ error: 'No such picture.' }, 404);
+      return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable' } });
     }
     return json({ error: 'Unknown call.' }, 404);
   } catch (e: any) {

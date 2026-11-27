@@ -233,6 +233,37 @@ export async function tourFiles(tourId: string) {
 }
 
 /**
+ * Copies a tour under a new link name: its row and, when published, every file in the tour store
+ * (tour.json gets the new title). The uploaded video stays with the original.
+ */
+export async function cloneTour(u: User, tourId: string, f: { name: string; title: string }) {
+  const t = await getTour(u, tourId);
+  if (!t) throw new Error('Tour not found.');
+  const title = (f.title || '').trim().slice(0, 120) || `${t.title} (copy)`;
+  const want = slugify(f.name || title);
+  const nid = await freeId(want);
+  const now = Date.now();
+  await db().prepare(`INSERT INTO intus_tours (id, owner_id, company, title, subtitle, eyebrow, lang, status, version_id, settings, published, imported, created, updated)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
+    .bind(nid, t.owner_id, t.company, title, t.subtitle, t.eyebrow, t.lang, t.published ? 'ready' : 'draft', t.version_id, t.settings, t.published, now, now).run();
+  const b = toursBucket();
+  if (t.published && b) {
+    for (const file of await tourFiles(tourId)) {
+      if (file.name === 'tour.json') continue;
+      const o = await b.get(`${tourId}/${file.name}`);
+      if (!o) continue;
+      const { readable, writable } = new FixedLengthStream(o.size);
+      const piped = o.body.pipeTo(writable);
+      await b.put(`${nid}/${file.name}`, readable, { httpMetadata: o.httpMetadata });
+      await piped;
+    }
+    const tj = await readTourJson(tourId);
+    if (tj) await writeTourJson(nid, { ...tj, title });
+  }
+  return { id: nid, renamed: nid !== want };
+}
+
+/**
  * Tours made before Intus admin live only in the tour store. The service owner gets each of them as an
  * imported tour the first time Intus admin is opened (and whenever a new one appears there).
  */
@@ -268,7 +299,11 @@ export async function importFromStore(owner: User) {
 export type Upload = { id: string; tour_id: string; name: string; size: number; type: string | null; r2_key: string; upload_id: string | null; status: 'uploading' | 'done'; created: number };
 export const PART_SIZE = 32 * 1024 * 1024; // every part but the last is exactly this size (R2 needs equal parts)
 export const MAX_UPLOAD = 40 * 1024 ** 3;
-const ACCEPT = /\.(osv|insv|360|mp4|mov|m4v|mkv|avi|lrv|jpg|jpeg|png|tif|tiff|heic|dng|webp)$/i;
+const ACCEPT = /\.(osv|insv|360|mp4|mov|m4v|mkv|avi|lrv|jpg|jpeg|png|tif|tiff|heic|dng|webp|ply)$/i;
+/** With a finished splat (.ply) come the cameras of its dataset: sparse/0 and the training run's scene_transform.json. */
+export const CAMERA_FILES = ['images.bin', 'images.txt', 'cameras.bin', 'cameras.txt', 'points3D.bin', 'points3D.txt', 'scene_transform.json'];
+export const isSplatFile = (name: string) => /\.ply$/i.test(name);
+const acceptable = (name: string) => ACCEPT.test(name) || CAMERA_FILES.includes(name);
 
 export const listUploads = (tourId: string) => all<Upload>('SELECT * FROM intus_uploads WHERE tour_id = ? ORDER BY created', tourId);
 
@@ -278,7 +313,7 @@ export async function startUpload(u: User, tourId: string, f: { name: string; si
   const b = uploadsBucket();
   if (!b) throw new Error('The upload store is not connected yet (INTUS_UPLOADS).');
   const name = String(f.name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 160);
-  if (!name || !ACCEPT.test(name)) throw new Error(`${name || 'This file'}: only videos and photos can be uploaded.`);
+  if (!name || !acceptable(name)) throw new Error(`${name || 'This file'}: only videos, photos, or a finished splat (.ply) with images.bin and scene_transform.json can be uploaded.`);
   const size = Number(f.size);
   if (!(size > 0) || size > MAX_UPLOAD) throw new Error(`${name}: files up to 40 GB.`);
   const uid = newId(10), key = `${tourId}/${uid}/${name}`;
@@ -473,6 +508,33 @@ export const OUTPUT_TYPES: Record<string, string> = {
   '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg',
 };
 export const outputType = (name: string) => OUTPUT_TYPES[(name.match(/\.[a-z0-9]+$/i)?.[0] || '').toLowerCase()] || 'application/octet-stream';
+
+// ---------------------------------------------------------------- previews (pictures per step, in the EU upload store)
+
+export const PREVIEW_STEPS = [
+  ['frames', 'Frames'], ['masks', 'What is removed'], ['cameras', 'Camera positions from above'], ['depth', 'Depth and normals'],
+  ['training', 'The splat from above'], ['tour', 'The uploaded splat from above'],
+] as const;
+export const PREVIEW_MAX = 3 * 1024 * 1024;
+export const isPreviewStep = (s: string) => PREVIEW_STEPS.some(([k]) => k === s);
+export const previewKey = (jobId: string, step: string) => `previews/${jobId}/${step}.jpg`;
+
+/** The pictures a job has sent, in step order, with when each was last replaced. */
+export async function listPreviews(jobId: string) {
+  const b = uploadsBucket();
+  if (!b) return [];
+  const r = await b.list({ prefix: `previews/${jobId}/` });
+  const at = new Map(r.objects.map((o) => [o.key.slice(`previews/${jobId}/`.length).replace(/\.jpg$/, ''), o.uploaded.getTime()]));
+  return PREVIEW_STEPS.filter(([k]) => at.has(k)).map(([k, label]) => ({ step: k, label, t: at.get(k)! }));
+}
+
+/** A job's preview for the browser, if this person can see the job's tour. */
+export async function getPreview(u: User, jobId: string, step: string) {
+  if (!isPreviewStep(step)) return null;
+  const j = await one<Job>('SELECT * FROM intus_jobs WHERE id = ?', jobId);
+  if (!j || !(await getTour(u, j.tour_id))) return null;
+  return uploadsBucket()?.get(previewKey(jobId, step)) ?? null;
+}
 
 // ---------------------------------------------------------------- pages
 

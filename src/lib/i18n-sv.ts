@@ -523,6 +523,22 @@ export const SV: Record<string, string> = {
   'Processing cancelled.': 'Bearbetningen är avbruten.', 'Upload the video or photos first.': 'Ladda upp video eller foton först.',
   'Wait until every file has finished uploading.': 'Vänta tills alla filer är uppladdade.', 'This tour is already being processed.': 'Visningen bearbetas redan.',
   'That Spirula version is not available to you.': 'Den Spirula-versionen är inte tillgänglig för dig.', 'Give the tour a title.': 'Ge visningen en titel.',
+  // Intus admin: step pictures, copying, finished splats
+  'What is removed': 'Det som tas bort', 'Camera positions from above': 'Kamerapositioner ovanifrån', 'The splat from above': 'Splatten ovanifrån',
+  'The uploaded splat from above': 'Den uppladdade splatten ovanifrån', 'Pictures from the last processing': 'Bilder från senaste bearbetningen',
+  'Copy the tour': 'Kopiera visningen', 'Link name of the copy': 'Länknamn för kopian', 'Title of the copy': 'Titel på kopian', 'Copy tour': 'Kopiera visningen',
+  'The copy opens at ?t=<link name>.': 'Kopian öppnas med ?t=<länknamn>.',
+  'Keeps this version under another link, for example before processing it again or putting a new splat in its place.': 'Sparar den här versionen under en annan länk, till exempel innan den bearbetas igen eller får en ny splat.',
+  'Keeps this version under another link, for example before processing it again or putting a new splat in its place. The published files are copied; the uploaded video stays here.': 'Sparar den här versionen under en annan länk, till exempel innan den bearbetas igen eller får en ny splat. De publicerade filerna kopieras; den uppladdade videon stannar här.',
+  'Copied. This is the copy; the original is unchanged.': 'Kopierad. Det här är kopian; originalet är oförändrat.',
+  'Copied. That link name was taken, so the copy got the one shown above.': 'Kopierad. Länknamnet var upptaget, så kopian fick det som står ovanför.',
+  'Already trained in Spirula Studio? Drop the splat.ply with images.bin (from sparse/0) and scene_transform.json (from the run folder) to publish it without training.': 'Redan tränad i Spirula Studio? Släpp splat.ply tillsammans med images.bin (från sparse/0) och scene_transform.json (från körningens mapp) för att publicera den utan träning.',
+  'A finished splat is uploaded:': 'En färdig splat är uppladdad:',
+  'Processing publishes it as it is: no frames, masks or training, a few minutes on the GPU.': 'Bearbetningen publicerar den som den är: inga bildrutor, masker eller träning, några minuter på grafikkortet.',
+  "Add images.bin from the dataset's sparse/0 folder too; the tour needs the walked path.": 'Lägg till images.bin från datasetets mapp sparse/0 också; visningen behöver vägen du gick.',
+  "Add scene_transform.json from the training run's folder if Spirula wrote one; without it the walked path may not line up with the splat.": 'Lägg till scene_transform.json från träningskörningens mapp om Spirula skrev en; utan den kanske vägen du gick inte hamnar rätt mot splatten.',
+  'To process the video again instead, remove the .ply.': 'Ta bort .ply-filen om du vill bearbeta videon igen i stället.',
+  'Tour not found.': 'Visningen hittades inte.',
   'Earlier processing': 'Tidigare bearbetningar', 'admin · by Nassau': 'admin · av Nassau', 'Intus admin home': 'Intus admin startsida', 'Signed in': 'Inloggad',
   // Admin: Intus
   'Intus': 'Intus', 'Intus admin · Nassau': 'Intus admin · Nassau', 'Spirula versions': 'Spirula-versioner', 'Image': 'Avbild', 'GPU endpoint': 'GPU-endpoint',
@@ -544,6 +560,7 @@ const tr = (s: string) => SV[s] ?? s;
 /** Pattern rules for text with numbers, names and dates. Applied to the whole text, then to each " · " part. */
 export const RULES: [RegExp, (...m: string[]) => string][] = [
   [/^Signed in as (.+)$/, (_, n) => `Inloggad som ${n}`],
+  [/^(.+): only videos, photos, or a finished splat \(\.ply\) with images\.bin and scene_transform\.json can be uploaded\.$/, (_, a) => `${a}: bara videor, foton eller en färdig splat (.ply) med images.bin och scene_transform.json kan laddas upp.`],
   // Audits: accessibility, privacy and consent
   [/^(\d+) to fix$/, (_, a) => `${a} att åtgärda`], [/^(\d+) at A or AA$/, (_, a) => `${a} på nivå A eller AA`], [/^(\d+) before consent$/, (_, a) => `${a} före samtycke`],
   [/^(\d+) problems? found, (\d+) at level A or AA$/, (_, a, b) => `${a} problem hittade, ${b} på nivå A eller AA`],

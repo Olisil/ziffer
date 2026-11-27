@@ -4,8 +4,8 @@ import IntusShell from '../../../components/IntusShell.astro';
 import { fmt } from '../../../lib/page';
 import { url } from '../../../lib/server';
 import {
-  cancelJob, cleanSettings, DEFAULT_SETTINGS, failStaleJobs, getTour, jobsOf, listUploads, QUALITY, readTourJson, requireIntus,
-  settingsOf, startJob, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, uploadsBucket, versionsFor,
+  cancelJob, cleanSettings, cloneTour, DEFAULT_SETTINGS, failStaleJobs, getTour, isSplatFile, jobsOf, listPreviews, listUploads, QUALITY, readTourJson,
+  requireIntus, settingsOf, startJob, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, uploadsBucket, versionsFor,
 } from '../../../lib/intus';
 
 const user = await requireIntus(Astro);
@@ -13,7 +13,10 @@ if (user instanceof Response) return user;
 const tid = String(Astro.params.id);
 let t = await getTour(user, tid);
 if (!t) return new Response('Not found', { status: 404 });
-let notice = Astro.url.searchParams.get('new') ? 'Tour created. Upload the 360 video or photos next.' : '', error = '';
+const copiedFrom = Astro.url.searchParams.get('copied');
+let notice = Astro.url.searchParams.get('new') ? 'Tour created. Upload the 360 video or photos next.'
+  : copiedFrom ? (Astro.url.searchParams.get('renamed') ? 'Copied. That link name was taken, so the copy got the one shown above.' : 'Copied. This is the copy; the original is unchanged.') : '';
+let error = '';
 const versions = await versionsFor(user);
 
 if (Astro.request.method === 'POST') {
@@ -32,6 +35,10 @@ if (Astro.request.method === 'POST') {
         break;
       }
       case 'cancel': await cancelJob(user, String(f.get('job') || '')); notice = 'Processing cancelled.'; break;
+      case 'clone': {
+        const c = await cloneTour(user, tid, { name: String(f.get('name') || ''), title: String(f.get('title') || '') });
+        return Astro.redirect(`${url(`intus/o/${c.id}`)}?copied=${encodeURIComponent(tid)}${c.renamed ? '&renamed=1' : ''}`);
+      }
     }
   } catch (e: any) { error = e.message; }
   t = (await getTour(user, tid))!;
@@ -50,6 +57,11 @@ const stepIndex = job?.step ? STEPS.findIndex(([k]) => k === job.step) : -1;
 const size = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
 const tone: Record<string, string> = { ready: 'pro', failed: 'bad', processing: 'live', queued: 'live', draft: '' };
 const step = !uploads.some((u) => u.status === 'done') ? 2 : t.published ? 4 : 3;
+const previews = job ? await listPreviews(job.id).catch(() => []) : [];
+const previewUrl = (jobId: string, p: { step: string; t: number }) => `${url('intus/api/preview')}?job=${encodeURIComponent(jobId)}&step=${p.step}&t=${p.t}`;
+const splatUpload = uploads.find((u) => u.status === 'done' && isSplatFile(u.name));
+const hasCameras = uploads.some((u) => u.status === 'done' && (u.name === 'images.bin' || u.name === 'images.txt'));
+const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scene_transform.json');
 ---
 <IntusShell user={user} title={t.title} tab="tours" eyebrow={`${t.subtitle || 'Tour'} · ?t=${t.id}`}>
   <div slot="actions" class="z-intus-actions">
@@ -92,9 +104,10 @@ const step = !uploads.some((u) => u.status === 'done') ? 2 : t.published ? 4 : 3
         </ul>
         {!active && uploadsBucket() && (
           <label class="z-dropzone" data-drop>
-            <input type="file" multiple accept=".osv,.insv,.360,.mp4,.mov,.m4v,.mkv,.jpg,.jpeg,.png,.tif,.tiff,.heic,.dng,.webp,video/*,image/*" hidden data-files />
+            <input type="file" multiple accept=".osv,.insv,.360,.mp4,.mov,.m4v,.mkv,.jpg,.jpeg,.png,.tif,.tiff,.heic,.dng,.webp,.ply,.bin,.txt,.json,video/*,image/*" hidden data-files />
             <b>Drop files here or click to choose</b>
             <small class="muted">Large videos upload in parts; keep this page open until every file says uploaded.</small>
+            <small class="muted">Already trained in Spirula Studio? Drop the splat.ply with images.bin (from sparse/0) and scene_transform.json (from the run folder) to publish it without training.</small>
           </label>
         )}
         <div class="z-intus-queue" data-queue hidden></div>
@@ -110,6 +123,9 @@ const step = !uploads.some((u) => u.status === 'done') ? 2 : t.published ? 4 : 3
             <ol class="z-intus-joblist">
               {STEPS.map(([k, label], i) => <li data-step={k} class:list={[{ done: stepIndex > i, now: stepIndex === i }]}>{label}</li>)}
             </ol>
+            <div class="z-intus-previews" data-previews>
+              {previews.map((p) => <a href={previewUrl(job!.id, p)} target="_blank" rel="noopener" data-preview={p.step}><img src={previewUrl(job!.id, p)} alt="" loading="lazy" /><span>{p.label}</span></a>)}
+            </div>
             <details class="z-intus-log"><summary class="z-link">Show the log</summary><pre data-log>{job!.log.split('\n').slice(-40).join('\n')}</pre></details>
             <form method="post"><input type="hidden" name="action" value="cancel" /><input type="hidden" name="job" value={job!.id} /><button class="z-btn z-btn-danger" type="submit">Cancel processing</button></form>
           </div>
@@ -117,6 +133,21 @@ const step = !uploads.some((u) => u.status === 'done') ? 2 : t.published ? 4 : 3
           <form method="post" class="z-intus-process">
             <input type="hidden" name="action" value="process" />
             {job?.status === 'failed' && <p class="z-flash bad">The last processing failed: {job.error}</p>}
+            {job && previews.length > 0 && (
+              <details class="z-intus-lastpics" open={job.status === 'failed'}>
+                <summary class="z-link">Pictures from the last processing · {previews.length}</summary>
+                <div class="z-intus-previews">{previews.map((p) => <a href={previewUrl(job.id, p)} target="_blank" rel="noopener"><img src={previewUrl(job.id, p)} alt="" loading="lazy" /><span>{p.label}</span></a>)}</div>
+              </details>
+            )}
+            {splatUpload && (
+              <div class="z-flash z-intus-note" role="note">
+                <b>A finished splat is uploaded:</b> <span class="z-mono-sm">{splatUpload.name}</span>
+                <span>Processing publishes it as it is: no frames, masks or training, a few minutes on the GPU.</span>
+                {!hasCameras && <span>Add images.bin from the dataset's sparse/0 folder too; the tour needs the walked path.</span>}
+                {hasCameras && !hasTransform && <span>Add scene_transform.json from the training run's folder if Spirula wrote one; without it the walked path may not line up with the splat.</span>}
+                <span>To process the video again instead, remove the .ply.</span>
+              </div>
+            )}
             {job?.status === 'done' && <p class="muted">Last processed {fmt.date(job.finished ?? job.created)} with Spirula {job.version_id}. Processing again replaces the tour's files and keeps its rooms.</p>}
             <label class="z-field">Spirula version
               <select class="z-select" name="version">{versions.map((v) => <option value={v.id} selected={(t!.version_id ?? '') === v.id || (!t!.version_id && !!v.is_default)}>{v.label}{v.is_default ? ' (default)' : ''}{v.status === 'testing' ? ' – testing' : ''}</option>)}</select>
@@ -184,6 +215,18 @@ const step = !uploads.some((u) => u.status === 'done') ? 2 : t.published ? 4 : 3
           </>
         ) : <p class="muted">No floor map in this tour yet.</p>}
         <p class="muted z-intus-soon">Naming rooms, start points and room shapes moves here from intus studio in the next step (web studio).</p>
+      </section>
+
+      {/* ---------------- copy ---------------- */}
+      <section class="z-card">
+        <div class="z-card-head"><span class="z-card-title">Copy the tour</span></div>
+        <p class="muted z-card-sub">Keeps this version under another link, for example before processing it again or putting a new splat in its place.{t.published ? ' The published files are copied; the uploaded video stays here.' : ''}</p>
+        <form method="post" class="z-form">
+          <input type="hidden" name="action" value="clone" />
+          <label class="z-field">Link name of the copy<input class="z-input" name="name" value={`${t.id}-old`} required pattern="[A-Za-z0-9åäöÅÄÖ][A-Za-z0-9åäöÅÄÖ -]*" maxlength="60" /><small>The copy opens at ?t=&lt;link name&gt;.</small></label>
+          <label class="z-field">Title of the copy<input class="z-input" name="title" value={`${t.title} (old)`} maxlength="120" /></label>
+          <div><button class="z-btn z-btn-secondary" type="submit">Copy tour</button></div>
+        </form>
       </section>
 
       {/* ---------------- files ---------------- */}

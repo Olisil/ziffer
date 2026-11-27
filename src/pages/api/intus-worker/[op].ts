@@ -9,10 +9,11 @@
 //   POST output-start     { job, worker, name }                  → { upload } for a larger file …
 //   PUT  output-part      ?job&worker&name&upload&n              → { n, etag }
 //   POST output-complete  { job, worker, name, upload, parts }
+//   PUT  preview          ?job&worker&step  (body = JPEG)        → a picture of what a step produced (frames, masks …), up to 3 MB
 //   POST done             { job, worker, ok, error?, result? }   result.files = the tour's files; others are removed
 import type { APIRoute } from 'astro';
 import {
-  claimJob, finishJob, OUTPUT_RE, outputType, reportProgress, runningJob, toursBucket, uploadsBucket, workerAuthorized,
+  claimJob, finishJob, isPreviewStep, OUTPUT_RE, outputType, PREVIEW_MAX, previewKey, reportProgress, runningJob, toursBucket, uploadsBucket, workerAuthorized,
 } from '../../../lib/intus';
 import { db } from '../../../lib/server';
 
@@ -104,6 +105,17 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     if (!OUTPUT_RE.test(String(b.name || '')) || !Array.isArray(b.parts)) return bad('bad request');
     await tours.resumeMultipartUpload(`${j.tour_id}/${b.name}`, String(b.upload))
       .complete(b.parts.map((p: any) => ({ partNumber: Number(p.n), etag: String(p.etag) })).sort((x: any, y: any) => x.partNumber - y.partNumber));
+    return json({ ok: true });
+  }
+
+  if (op === 'preview' && m === 'PUT') {
+    const j = await jobFrom({ job: sp.get('job'), worker: sp.get('worker') });
+    const step = String(sp.get('step') || '');
+    if (!j) return bad('no such running job', 404);
+    if (!isPreviewStep(step)) return bad('unknown step');
+    const len = Number(request.headers.get('content-length') || 0);
+    if (!len || len > PREVIEW_MAX) return bad('a preview is a JPEG up to 3 MB', 413);
+    await uploads.put(previewKey(j.id, step), request.body!, { httpMetadata: { contentType: 'image/jpeg' } });
     return json({ ok: true });
   }
 

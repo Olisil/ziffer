@@ -1,4 +1,4 @@
-// The tour page in Intus admin: uploads in parts, live processing progress, copy link.
+// The tour page in Intus admin: uploads in parts, live processing progress with pictures per step, copy link.
 const api = (op: string, q = '') => location.pathname.replace(/\/intus\/o\/[^/]+\/?$/, '/intus/api/') + op + (q ? `?${q}` : '');
 const tourId = () => decodeURIComponent(location.pathname.match(/\/intus\/o\/([^/]+)/)?.[1] || '');
 
@@ -15,6 +15,12 @@ const SV = document.documentElement.lang === 'sv';
 const T = SV
   ? { of: 'av', left: (m: number) => `cirka ${m} min kvar`, uploaded: 'uppladdad', starting: 'Startar…', remove: 'Ta bort filen?', copied: 'Kopierad', waiting: 'Väntar på ett grafikkort…', starting2: 'Startar' }
   : { of: 'of', left: (m: number) => `about ${m} min left`, uploaded: 'uploaded', starting: 'Starting…', remove: 'Remove this file?', copied: 'Copied', waiting: 'Waiting for a GPU…', starting2: 'Starting' };
+
+// Labels of the step pictures (the server sends them in English).
+const PREVIEW_SV: Record<string, string> = {
+  frames: 'Bildrutor', masks: 'Det som tas bort', cameras: 'Kamerapositioner ovanifrån', depth: 'Djup och normaler',
+  training: 'Splatten ovanifrån', tour: 'Den uppladdade splatten ovanifrån',
+};
 
 let busy = 0;
 window.addEventListener('beforeunload', (e) => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
@@ -107,10 +113,32 @@ function initJob() {
       (box.querySelector('[data-state]') as HTMLElement).textContent = j.status === 'queued' ? T.waiting : `${steps[Math.max(0, idx)]?.textContent ?? T.starting2} · ${Math.round(j.progress * 100)}%`;
       const log = box.querySelector('[data-log]') as HTMLElement;
       if (log) log.textContent = j.log || '';
+      showPreviews(box, j.id, j.previews || []);
     } catch { /* try again on the next tick */ }
     setTimeout(tick, 4000);
   };
   setTimeout(tick, 4000);
+}
+
+/** Adds new step pictures and swaps in newer ones (the splat picture is refreshed while training runs). */
+function showPreviews(box: HTMLElement, jobId: string, list: { step: string; label: string; t: number }[]) {
+  const wrap = box.querySelector('[data-previews]') as HTMLElement | null;
+  if (!wrap) return;
+  for (const p of list) {
+    const src = api('preview', `job=${encodeURIComponent(jobId)}&step=${encodeURIComponent(p.step)}&t=${p.t}`);
+    let a = wrap.querySelector<HTMLAnchorElement>(`[data-preview="${p.step}"]`);
+    if (!a) {
+      a = document.createElement('a');
+      a.target = '_blank'; a.rel = 'noopener'; a.dataset.preview = p.step;
+      a.innerHTML = '<img alt="" /><span></span>';
+      (a.querySelector('span') as HTMLElement).textContent = SV ? PREVIEW_SV[p.step] || p.label : p.label;
+      wrap.append(a);
+    }
+    if (a.getAttribute('href') !== src) {
+      a.href = src;
+      (a.querySelector('img') as HTMLImageElement).src = src;
+    }
+  }
 }
 
 function initCopy() {
