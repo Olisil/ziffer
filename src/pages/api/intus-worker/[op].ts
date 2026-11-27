@@ -58,7 +58,12 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
   if (op === 'existing' && m === 'GET') {
     const j = await jobFrom({ job: sp.get('job'), worker: sp.get('worker') });
     if (!j) return bad('no such running job', 404);
-    const o = await tours.get(`${j.tour_id}/tour.json`);
+    // settings.editsFrom names another tour whose rooms and start points this one should take over
+    // (e.g. the copy made before a new splat was put in); the worker lays them onto the new reconstruction
+    let from = '';
+    try { from = String(JSON.parse(j.settings || '{}').editsFrom || ''); } catch { /* none */ }
+    const id = /^[^/.\s]{1,60}$/.test(from) ? from : j.tour_id;
+    const o = await tours.get(`${id}/tour.json`);
     return o ? new Response(o.body, { headers: { 'content-type': 'application/json' } }) : bad('none', 404);
   }
 
