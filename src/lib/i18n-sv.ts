@@ -549,6 +549,7 @@ export const SV: Record<string, string> = {
   'Company or broker firm': 'Företag eller mäklarfirma', "People in the same company see each other's tours.": 'Personer i samma företag ser varandras visningar.',   "Graphic profile on the tour's start screen": 'Grafisk profil på visningens startskärm', 'Brand colour': 'Varumärkesfärg', 'Logo address (https)': 'Logotypens adress (https)',
   'Stored for the coming branded start screen.': 'Sparas för den kommande startskärmen med egen profil.', 'Spirula versions this person may use': 'Spirula-versioner personen får använda',
   'The default version only': 'Bara standardversionen', 'These versions:': 'De här versionerna:', 'Save Intus settings': 'Spara Intus-inställningarna', 'Intus settings saved.': 'Intus-inställningarna är sparade.',
+  "Loading": "Laddar",
   // Intus admin: room editor, viewing options, deleting a tour, the tour list
   "Search tours": "Sök visningar",
   "Sort by": "Sortera efter",

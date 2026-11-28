@@ -70,6 +70,16 @@ export function initTourList() {
     prefs.sort = key; prefs.dir = dir; save(); sort(key, dir);
   }));
   search.addEventListener('input', filter);
+  // the whole row opens the tour; links inside it (Open, Delete) keep their own target
+  tbody.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('a, button, input, select') || getSelection()?.toString()) return;
+    const row = t.closest<HTMLElement>('tr[data-href]');
+    if (!row) return;
+    if (e.metaKey || e.ctrlKey) { window.open(row.dataset.href!, '_blank', 'noopener'); return; }
+    (window as any).probeLoading?.show();
+    location.href = row.dataset.href!;
+  });
 
   setView(prefs.view === 'list' ? 'list' : 'tiles');
   if (!prefs.sort) { prefs.sort = 'updated'; prefs.dir = 'desc'; }

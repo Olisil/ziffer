@@ -1,0 +1,58 @@
+---
+// A spinner over the whole page from the moment someone clicks a link, sends a form or a script changes page,
+// until the next page is there. Inline, so it works before the page's own scripts have loaded.
+// Scripts can use it for their own waits: window.probeLoading.show() / .hide().
+---
+<div class="z-loading" data-loading hidden role="status" aria-label="Loading">
+  <svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <circle class="z-loading-circle" cx="400" cy="400" r="200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="50" />
+  </svg>
+</div>
+<script is:inline>
+(function () {
+  var el = document.querySelector('[data-loading]');
+  if (!el) return;
+  var safety, skipUntil = 0;
+  // files that are downloaded, not opened: the page stays, so no spinner
+  var FILE = /\.(csv|zip|pdf|json|txt|ply|sog|glb|mp4)$/i;
+  function hide() { clearTimeout(safety); el.classList.remove('on'); el.hidden = true; }
+  function show() {
+    clearTimeout(safety);
+    el.hidden = false;
+    void el.offsetWidth;                 // so the fade-in runs
+    el.classList.add('on');
+    safety = setTimeout(hide, 20000);    // never leave a page covered if the next one does not come
+  }
+  function isFile(href) { try { return FILE.test(new URL(href, location.href).pathname); } catch (e) { return false; } }
+  function skip() { skipUntil = Date.now() + 1500; }
+  window.probeLoading = { show: show, hide: hide };
+
+  // back/forward can bring a page back exactly as it was left, spinner included
+  addEventListener('pageshow', hide);
+
+  document.addEventListener('click', function (e) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    if ((a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-no-loading') || isFile(a.href)) { skip(); return; }
+    var u; try { u = new URL(a.href, location.href); } catch (err) { return; }
+    if (!/^https?:$/.test(u.protocol)) { skip(); return; }
+    if (u.origin === location.origin && u.pathname === location.pathname && u.search === location.search) return;   // a jump within the page
+    // after the page's own click handlers, which may cancel it ("leave without saving?")
+    setTimeout(function () { if (!e.defaultPrevented) show(); }, 0);
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target, by = e.submitter;
+    var action = (by && by.getAttribute('formaction')) || f.getAttribute('action') || '';
+    var target = (by && by.getAttribute('formtarget')) || f.target;
+    if ((target && target !== '_self') || f.hasAttribute('data-no-loading') || isFile(action)) { skip(); return; }
+    setTimeout(function () { if (!e.defaultPrevented) show(); }, 0);
+  });
+  // page changes made by scripts (a filter that sends its form, a page that reloads itself)
+  addEventListener('beforeunload', function (e) {
+    if (Date.now() < skipUntil) return;
+    // not when the page asks "leave without saving?": the person may stay
+    setTimeout(function () { if (!e.defaultPrevented && !e.returnValue) show(); }, 0);
+  });
+})();
+</script>

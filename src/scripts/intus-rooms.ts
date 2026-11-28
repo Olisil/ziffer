@@ -429,6 +429,7 @@ export function initRooms() {
   // ------------------------------------------------------------ start
   (async () => {
     msg(T.loading);
+    (window as any).probeLoading?.show();
     try {
       const { tour } = await call(`tour-json?tour=${encodeURIComponent(tourId)}`);
       lang = tour.lang === 'en' ? 'en' : 'sv';
@@ -457,5 +458,6 @@ export function initRooms() {
       msg('');
       fit(); refresh();
     } catch (e: any) { msg(e.message, true); }
+    (window as any).probeLoading?.hide();
   })();
 }

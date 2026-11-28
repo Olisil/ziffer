@@ -103,7 +103,7 @@ const COLS: [string, string, string?][] = [
           </thead>
           <tbody>
             {rows.map(({ t, ended, data }) => (
-              <tr data-item {...data}>
+              <tr data-item data-href={url(`intus/o/${t.id}`)} {...data}>
                 <td><a href={url(`intus/o/${t.id}`)}><b>{t.title}</b>{t.subtitle ? <small class="muted">{t.subtitle}</small> : null}</a></td>
                 <td>{ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}</td>
                 <td class="z-col-wide z-mono-sm" data-no-i18n>{t.id}</td>
