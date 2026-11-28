@@ -96,10 +96,13 @@ export async function saveVersion(admin: User, f: { id: string; label: string; i
 
 // ---------------------------------------------------------------- processing settings
 
+// The published tour holds about 2 million splats for computers (32 MB) and at most 600 000 for phones. A splat
+// trained with more is thinned to fit, and thinning makes plain walls blotchy: 3 million thinned to a third
+// looked worse than 1 million published whole. So the presets stay near what is published.
 export const QUALITY = {
-  standard: { label: 'Standard', splats: 1_000_000, steps: 30_000, note: '1 million splats. Quickest; light on every phone.' },
-  high: { label: 'High (recommended)', splats: 3_000_000, steps: 50_000, note: '3 million splats. Sharper walls, frames and floors.' },
-  ultra: { label: 'Ultra', splats: 6_000_000, steps: 80_000, note: '6 million splats. Most detail; heavy for older phones.' },
+  standard: { label: 'Standard', splats: 1_000_000, steps: 30_000, note: '1 million splats. Quickest; published whole.' },
+  high: { label: 'High (recommended)', splats: 2_000_000, steps: 50_000, note: '2 million splats. Sharper details; still published whole on computers.' },
+  ultra: { label: 'Ultra', splats: 3_000_000, steps: 80_000, note: '3 million splats. Most detail in training, but thinned to fit: plain walls can look blotchier on phones.' },
 } as const;
 export type Quality = keyof typeof QUALITY;
 
@@ -130,8 +133,8 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     eyeHeight: clamp(Number(s('eyeHeight')), 1.2, 2, d.eyeHeight),
     start: TIME_RE.test(s('start').trim()) ? s('start').trim() : '',
     end: TIME_RE.test(s('end').trim()) ? s('end').trim() : '',
-    // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 19),
-    // how splats are thinned to fit it, and the most splats in the light version (worker default 450 000)
+    // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
+    // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
     ...(f.thin === 'adaptive' || f.thin === 'uniform' ? { thin: f.thin as 'adaptive' | 'uniform' } : {}),
     ...(f.liteMax !== undefined && Number.isFinite(Number(f.liteMax)) ? { liteMax: Math.min(3_000_000, Math.max(100_000, Math.round(Number(f.liteMax)))) } : {}),
