@@ -4,8 +4,8 @@ import IntusShell from '../../../components/IntusShell.astro';
 import { fmt } from '../../../lib/page';
 import { url } from '../../../lib/server';
 import {
-  cancelJob, cleanSettings, cloneTour, DEFAULT_SETTINGS, failStaleJobs, getTour, isSplatFile, jobsOf, listPreviews, listUploads, QUALITY, readTourJson,
-  requireIntus, settingsOf, startJob, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, uploadsBucket, versionsFor,
+  cancelJob, cleanSettings, cloneTour, DEFAULT_SETTINGS, deleteTour, failStaleJobs, getTour, isExpired, isSplatFile, jobsOf, listPreviews, listUploads, QUALITY, readTourJson,
+  requireIntus, settingsOf, startJob, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, updateViewing, UPS, uploadsBucket, versionsFor,
 } from '../../../lib/intus';
 
 const user = await requireIntus(Astro);
@@ -21,7 +21,9 @@ let notice = Astro.url.searchParams.get('new') ? 'Tour created. Upload the 360 v
 const DONE: Record<string, string> = {
   texts: 'Saved.', textsLive: 'Saved. The published tour shows the new texts now.',
   process: 'Processing started. You can leave this page; the tour is published when it is done.', cancel: 'Processing cancelled.',
+  viewing: 'Saved.', viewingLive: 'Saved. The published tour follows the new settings now.',
 };
+const nomap = Astro.url.searchParams.get('done') === 'nomap';
 const doneKey = Astro.url.searchParams.get('done') || '';
 if (DONE[doneKey]) notice = DONE[doneKey];
 let error = '';
@@ -36,13 +38,22 @@ if (Astro.request.method === 'POST') {
         return Astro.redirect(`${url(`intus/o/${tid}`)}?done=${t.published ? 'textsLive' : 'texts'}`, 303);
       case 'process': {
         const s = cleanSettings(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
-        for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth'] as const) s[k] = f.get(k) === 'on';
+        for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth', 'collision', 'freshRooms'] as const) s[k] = f.get(k) === 'on';
+        s.eyeHeight = (t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS).eyeHeight; // set under "Viewing and availability"
         await startJob(user, tid, String(f.get('version') || ''), s);
         return Astro.redirect(`${url(`intus/o/${tid}`)}?done=process#processing`, 303);
       }
       case 'cancel':
         await cancelJob(user, String(f.get('job') || ''));
         return Astro.redirect(`${url(`intus/o/${tid}`)}?done=cancel#processing`, 303);
+      case 'viewing':
+        await updateViewing(user, tid, { eyeHeight: String(f.get('eyeHeight') || ''), expires: String(f.get('expires') || ''), spawn: String(f.get('spawn') || '') });
+        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=${t.published ? 'viewingLive' : 'viewing'}#viewing`, 303);
+      case 'delete': {
+        if (String(f.get('confirm') || '').trim() !== tid) throw new Error(`Type “${tid}” to confirm.`);
+        const d = await deleteTour(user, tid);
+        return Astro.redirect(`${url('intus')}?deleted=${encodeURIComponent(d.title)}`, 303);
+      }
       case 'clone': {
         const c = await cloneTour(user, tid, { name: String(f.get('name') || ''), title: String(f.get('title') || '') });
         return Astro.redirect(`${url(`intus/o/${c.id}`)}?copied=${encodeURIComponent(tid)}${c.renamed ? '&renamed=1' : ''}`, 303);
@@ -59,7 +70,11 @@ const active = job && (job.status === 'queued' || job.status === 'running');
 const s = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;
 const tj = t.published ? await readTourJson(tid).catch(() => null) : null;
 const files = t.published ? await tourFiles(tid).catch(() => []) : [];
-const rooms: { name?: string; id?: string }[] = Array.isArray(tj?.map?.rooms) ? tj.map.rooms : [];
+const rooms: { name?: string; id?: string; hidden?: boolean }[] = Array.isArray(tj?.map?.rooms) ? tj.map.rooms : [];
+const hasMap = !!tj?.map?.levels?.length;
+const storeys = hasMap ? tj.map.levels.length : 0;
+const expired = isExpired(t);
+const viewerEdit = `${tourLink(t.id)}&edit`;
 const startRoom = rooms.find((r) => r.id === tj?.map?.startRoom)?.name;
 const stepIndex = job?.step ? STEPS.findIndex(([k]) => k === job.step) : -1;
 const size = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
@@ -73,12 +88,14 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
 ---
 <IntusShell user={user} title={t.title} tab="tours" eyebrow={`${t.subtitle || 'Tour'} · ?t=${t.id}`}>
   <div slot="actions" class="z-intus-actions">
-    <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>
+    {expired ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}
     {t.published ? <a class="z-btn z-btn-primary" href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
   </div>
   <a class="z-back" href={url('intus')}>← All tours</a>
   {notice && <p class="z-flash" role="status">{notice}</p>}
   {error && <p class="z-flash bad" role="alert">{error}</p>}
+  {nomap && <p class="z-flash bad" role="alert">This tour has no floor map yet. Process it again to get rooms and a floor map; its link stays the same.</p>}
+  {expired && <p class="z-flash bad" role="status">The last day of this tour has passed, so its link only says that the tour is no longer available. Change or clear the last day under “Viewing and availability” to show it again.</p>}
   {!t.published && (
     <ol class="z-intus-steps" aria-label="Steps">
       <li class="done"><b>1</b> Describe the home</li>
@@ -181,9 +198,12 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
                 <label class="z-field">Clean-up of haze<select class="z-select" name="floaters">{(['off', 'mild', 'moderate'] as const).map((x) => <option value={x} selected={s.floaters === x}>{{ off: 'Off', mild: 'Mild (recommended)', moderate: 'Moderate' }[x]}</option>)}</select></label>
                 <label class="z-field">Phone version, % of the splats<input class="z-input" type="number" name="lite" min="15" max="60" value={s.lite} /></label>
                 <label class="z-field">Keep this far from the walk (m)<input class="z-input" type="number" name="crop" min="2" max="20" step="0.5" value={s.crop} /></label>
-                <label class="z-field">Eye height (m)<input class="z-input" type="number" name="eyeHeight" min="1.2" max="2" step="0.05" value={s.eyeHeight} /></label>
                 <label class="z-field">Use the video from<input class="z-input" name="start" value={s.start} placeholder="0:00" /></label>
                 <label class="z-field">…until<input class="z-input" name="end" value={s.end} placeholder="end" /></label>
+                <label class="z-field">Largest blob kept (m)<input class="z-input" type="number" name="maxSize" min="0.2" max="5" step="0.1" value={s.maxSize} /><small>Bigger blobs are haze and are dropped.</small></label>
+                <label class="z-field">Which way is up<select class="z-select" name="up">{UPS.map((x) => <option value={x} selected={s.up === x}>{x === 'auto' ? 'Automatic' : x}</option>)}</select><small>Only if the tour comes out tilted or upside down.</small></label>
+                <label class="z-opt"><input type="checkbox" name="collision" checked={s.collision} /><span>Walls and stairs<small class="muted">Off: visitors walk on one flat floor and through walls.</small></span></label>
+                <label class="z-opt"><input type="checkbox" name="freshRooms" /><span>Find the rooms again<small class="muted">Replaces the rooms you have drawn with new automatic ones.</small></span></label>
               </div>
             </details>
             <div class="z-intus-go">
@@ -217,12 +237,32 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
       {/* ---------------- rooms ---------------- */}
       <section class="z-card">
         <div class="z-card-head"><span class="z-card-title">Rooms and floor map</span></div>
-        {!t.published ? <p class="muted">Rooms are found automatically when the tour is processed. You name them afterwards.</p> : rooms.length ? (
+        {!t.published ? <p class="muted">Rooms are found automatically when the tour is processed. You name them afterwards.</p> : hasMap ? (
           <>
-            <ul class="z-intus-rooms">{rooms.map((r) => <li>{r.name || <span class="muted">unnamed</span>}{r.name && r.name === startRoom ? <span class="z-chip pro">start</span> : null}</li>)}</ul>
+            <p class="muted z-card-sub">{rooms.length === 1 ? '1 room' : `${rooms.length} rooms`} · {storeys === 1 ? '1 storey' : `${storeys} storeys`}. Visitors see them as a small map of the home and can click a room to go there.</p>
+            {rooms.length > 0 && <ul class="z-intus-rooms">{rooms.map((r) => <li class:list={[{ hid: r.hidden }]}>{r.name || <span class="muted">unnamed</span>}{r.name && r.name === startRoom ? <span class="z-chip pro">start</span> : null}</li>)}</ul>}
+            <div><a class="z-btn z-btn-secondary" href={url(`intus/o/${t.id}/rooms`)}>Edit rooms and floor map</a></div>
+            <small class="muted z-intus-soon">Name the rooms, fix their shapes, and set where visitors start and which way they look.</small>
           </>
-        ) : <p class="muted">No floor map in this tour yet.</p>}
-        <p class="muted z-intus-soon">Naming rooms, start points and room shapes moves here from intus studio in the next step (web studio).</p>
+        ) : <p class="muted">No floor map in this tour yet. Process it again to get rooms and a floor map; its link stays the same.</p>}
+      </section>
+
+      {/* ---------------- viewing ---------------- */}
+      <section class="z-card" id="viewing">
+        <div class="z-card-head"><span class="z-card-title">Viewing and availability</span></div>
+        <form method="post" class="z-form">
+          <input type="hidden" name="action" value="viewing" />
+          <label class="z-field">Last day the tour is shown<input class="z-input" type="date" name="expires" value={t.expires ?? ''} /><small>Leave empty for no end. After this day the link only says that the tour is no longer available.</small></label>
+          <label class="z-field">Eye height (m)<input class="z-input" type="number" name="eyeHeight" min="1.2" max="2" step="0.05" value={tj?.eyeHeight ?? s.eyeHeight} /></label>
+          {t.published ? (
+            <details class="z-intus-adv">
+              <summary class="z-link">Start point from the viewer</summary>
+              <label class="z-field">Start point<textarea class="z-input z-mono-sm" name="spawn" rows="2" spellcheck="false" placeholder={tj?.spawn ? `"spawn": ${JSON.stringify(tj.spawn)}` : '"spawn": {"position": [0, 0, 0], "yaw": 0}'}></textarea>
+                <small>The easy way is the room editor: mark the room visitors start in and drag its start point. For a tour without rooms, open it with <a href={viewerEdit} target="_blank" rel="noopener">developer keys</a>, walk to the spot, face the right way, press P and paste here.</small></label>
+            </details>
+          ) : null}
+          <div><button class="z-btn z-btn-secondary" type="submit">Save</button></div>
+        </form>
       </section>
 
       {/* ---------------- copy ---------------- */}
@@ -245,6 +285,17 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
           {t.imported ? <p class="muted z-intus-soon">Made with intus studio before Intus admin; upload the video here to process it again.</p> : null}
         </section>
       ) : null}
+
+      {/* ---------------- delete ---------------- */}
+      <section class="z-card z-intus-danger" id="delete">
+        <div class="z-card-head"><span class="z-card-title">Delete the tour</span></div>
+        <p class="muted z-card-sub">{t.published ? 'Removes the published tour, so its link stops working, together with the uploaded video and photos.' : 'Removes the tour together with the uploaded video and photos.'} This cannot be undone. Visit statistics already in Probe are kept.</p>
+        <form method="post" class="z-form">
+          <input type="hidden" name="action" value="delete" />
+          <label class="z-field"><span>Type <b data-no-i18n>{t.id}</b> to confirm</span><input class="z-input" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" required /></label>
+          <div><button class="z-btn z-btn-danger" type="submit">Delete tour</button></div>
+        </form>
+      </section>
     </div>
   </section>
 </IntusShell>

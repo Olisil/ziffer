@@ -1,0 +1,53 @@
+---
+// The room editor: rooms and the floor map of a published tour (what intus studio's "Rooms" did).
+import App from '../../../../layouts/App.astro';
+import { url } from '../../../../lib/server';
+import { getTour, readTourJson, requireIntus, tourLink } from '../../../../lib/intus';
+
+const user = await requireIntus(Astro);
+if (user instanceof Response) return user;
+const tid = String(Astro.params.id);
+const t = await getTour(user, tid);
+if (!t) return new Response('Not found', { status: 404 });
+const back = url(`intus/o/${tid}`);
+const tj = t.published ? await readTourJson(tid).catch(() => null) : null;
+if (!tj?.map?.levels?.length) return Astro.redirect(`${back}?done=nomap`, 303);
+---
+<App title={`Rooms · ${t.title} · Intus`}>
+  <div class="z-rooms" data-rooms data-tour={t.id} data-api={url('intus/api/')}>
+    <header class="zr-top">
+      <a class="zr-btn" href={back} data-leave>← Tour</a>
+      <div class="zr-title"><b data-no-i18n>{t.title}</b><span>Rooms and floor map</span></div>
+      <div class="zr-seg" data-levels data-no-i18n></div>
+      <div class="zr-tools">
+        <button class="zr-btn small" type="button" data-new title="Drag on the plan to draw a new room">+ New room</button>
+        <button class="zr-btn small" type="button" data-add title="Drag on the plan to add an area to the selected room" disabled>+ Add area</button>
+        <button class="zr-btn small ghost" type="button" data-undo title="Undo (Ctrl+Z)" disabled>Undo</button>
+      </div>
+      <span class="zr-msg" data-msg role="status" data-no-i18n></span>
+      <a class="zr-btn zr-open" href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a>
+      <button class="zr-btn primary" type="button" data-save disabled>Save</button>
+    </header>
+    <div class="zr-body">
+      <div class="zr-plan">
+        <canvas data-canvas></canvas>
+        <div class="zr-zoom">
+          <button type="button" data-zoom-in aria-label="Zoom in">+</button>
+          <button type="button" data-zoom-out aria-label="Zoom out">−</button>
+          <button type="button" data-zoom-fit aria-label="Show the whole storey">⤢</button>
+        </div>
+        <div class="zr-help" data-help data-no-i18n></div>
+      </div>
+      <aside class="zr-side" data-no-i18n>
+        <div class="zr-props" data-props></div>
+        <div class="zr-list" data-list></div>
+        <div class="zr-preview"><canvas data-preview></canvas></div>
+      </aside>
+    </div>
+  </div>
+</App>
+
+<script>
+  import { initRooms } from '../../../../scripts/intus-rooms';
+  initRooms();
+</script>

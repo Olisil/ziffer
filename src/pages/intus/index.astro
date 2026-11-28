@@ -1,9 +1,8 @@
 ---
-// Intus admin home: every tour this person can see.
+// Intus admin home: every tour this person can see, as tiles or as a sortable list.
 import IntusShell from '../../components/IntusShell.astro';
-import { fmt } from '../../lib/page';
 import { url } from '../../lib/server';
-import { failStaleJobs, importFromStore, listTours, requireIntus, STATUS_LABEL, tourLink, toursBucket } from '../../lib/intus';
+import { failStaleJobs, importFromStore, isExpired, listTours, requireIntus, STATUS_LABEL, tourLink, toursBucket } from '../../lib/intus';
 import { isServiceOwner } from '../../lib/users';
 
 const user = await requireIntus(Astro);
@@ -12,10 +11,32 @@ const imported = isServiceOwner(user) ? await importFromStore(user).catch(() => 
 await failStaleJobs().catch(() => {});
 const tours = await listTours(user);
 const owner = isServiceOwner(user);
+const deleted = Astro.url.searchParams.get('deleted');
 const tone: Record<string, string> = { ready: 'pro', failed: 'bad', processing: 'live', queued: 'live', draft: '' };
+const RANK: Record<string, number> = { processing: 0, queued: 1, failed: 2, draft: 3, ready: 4 };
+const day = (ts: number) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Stockholm' });
+const lastDay = (d: string) => day(Date.parse(`${d}T12:00:00Z`));
+const anyCompany = tours.some((t) => t.company);
+const rows = tours.map((t) => {
+  const ended = isExpired(t);
+  return {
+    t, ended,
+    // what the list sorts and searches on
+    data: {
+      'data-title': t.title.toLowerCase(), 'data-status': String(ended ? 5 : RANK[t.status] ?? 9), 'data-created': String(t.created), 'data-updated': String(t.updated),
+      'data-expires': t.expires ?? '', 'data-owner': (t.owner_name ?? '').toLowerCase(), 'data-company': (t.company ?? '').toLowerCase(), 'data-link': t.id,
+      'data-text': [t.title, t.subtitle, t.id, t.owner_name, t.company, t.eyebrow].filter(Boolean).join(' ').toLowerCase(),
+    },
+  };
+});
+const COLS: [string, string, string?][] = [
+  ['title', 'Title'], ['status', 'Status'], ['link', 'Link name', 'wide'], ['created', 'Created'], ['updated', 'Updated', 'wide'], ['expires', 'Last day'],
+  ...(owner ? [['owner', 'Owner', 'wide'] as [string, string, string]] : []), ...(anyCompany ? [['company', 'Company', 'wide'] as [string, string, string]] : []),
+];
 ---
 <IntusShell user={user} title="Tours" tab="tours" eyebrow={owner ? 'Intus admin · all tours' : 'Intus admin'}>
   <a slot="actions" class="z-btn z-btn-primary" href={url('intus/new')}>+ New tour</a>
+  {deleted && <p class="z-flash" role="status">The tour <b data-no-i18n>{deleted}</b> is deleted.</p>}
   {imported > 0 && <p class="z-flash" role="status">{imported === 1 ? '1 tour' : `${imported} tours`} found in the tour store and added to the list.</p>}
   {!toursBucket() && <p class="z-flash bad" role="alert">The tour store is not connected to this deployment (TOURS). Tours can be listed, but not published or edited.</p>}
   {tours.length === 0 ? (
@@ -25,27 +46,88 @@ const tone: Record<string, string> = { ready: 'pro', failed: 'bad', processing: 
       <a class="z-btn z-btn-primary" href={url('intus/new')}>Make the first tour</a>
     </section>
   ) : (
-    <div class="z-ov-grid">
-      {tours.map((t) => (
-        <article class="z-ov-card z-intus-card">
-          <a class="z-ov-cover" href={url(`intus/o/${t.id}`)} aria-label={`Open ${t.title}`}></a>
-          <header class="z-ov-head">
-            <span class="z-ov-mono tour">{t.title.trim().charAt(0).toUpperCase()}</span>
-            <span class="z-ov-name"><b>{t.title}</b><span class="muted">{t.subtitle || t.id}</span></span>
-            <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>
-          </header>
-          <dl class="z-ov-kpis">
-            <div><dt>Link</dt><dd class="z-mono-sm">?t={t.id}</dd></div>
-            <div><dt>Updated</dt><dd>{fmt.date(t.updated)}</dd></div>
-            {owner && <div><dt>Owner</dt><dd>{t.owner_name ?? '—'}</dd></div>}
-            {t.company && <div><dt>Company</dt><dd>{t.company}</dd></div>}
-          </dl>
-          <footer class="z-ov-links">
-            <a href={url(`intus/o/${t.id}`)}>Details</a>
-            {t.published ? <a href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
-          </footer>
-        </article>
-      ))}
+    <div class="z-intus-list" data-tours data-view="tiles">
+      {/* the view someone chose last time is applied before the first paint */}
+      <script is:inline>try { var p = JSON.parse(localStorage.getItem('intus-list') || '{}'); if (p.view === 'list' || p.view === 'tiles') document.currentScript.parentElement.dataset.view = p.view; } catch (e) {}</script>
+      <div class="z-intus-toolbar">
+        <input class="z-input" type="search" placeholder="Search tours" aria-label="Search tours" data-search />
+        <label class="z-intus-sort"><span class="muted">Sort by</span>
+          <select class="z-select" data-sort aria-label="Sort by">
+            <option value="updated:desc">Last updated</option>
+            <option value="created:desc">Newest first</option>
+            <option value="created:asc">Oldest first</option>
+            <option value="title:asc">Title A–Z</option>
+            <option value="status:asc">Status</option>
+            <option value="expires:asc">Last day, soonest first</option>
+          </select>
+        </label>
+        <span class="muted z-intus-count" data-count data-no-i18n></span>
+        <div class="z-spacer"></div>
+        <div class="z-seg z-intus-views" role="group" aria-label="Show as">
+          <button type="button" data-view-btn="tiles" aria-pressed="true">Tiles</button>
+          <button type="button" data-view-btn="list" aria-pressed="false">List</button>
+        </div>
+      </div>
+
+      <div class="z-ov-grid" data-tiles>
+        {rows.map(({ t, ended, data }) => (
+          <article class="z-ov-card z-intus-card" data-item {...data}>
+            <a class="z-ov-cover" href={url(`intus/o/${t.id}`)} aria-label={`Open ${t.title}`}></a>
+            <header class="z-ov-head">
+              <span class="z-ov-mono tour">{t.title.trim().charAt(0).toUpperCase()}</span>
+              <span class="z-ov-name"><b>{t.title}</b><span class="muted">{t.subtitle || t.id}</span></span>
+              {ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}
+            </header>
+            <dl class="z-ov-kpis">
+              <div><dt>Link</dt><dd class="z-mono-sm">?t={t.id}</dd></div>
+              <div><dt>Created</dt><dd>{day(t.created)}</dd></div>
+              {t.expires ? <div><dt>Last day</dt><dd class:list={[{ warn: ended }]}>{lastDay(t.expires)}</dd></div> : <div><dt>Updated</dt><dd>{day(t.updated)}</dd></div>}
+              {owner ? <div><dt>Owner</dt><dd>{t.owner_name ?? '—'}</dd></div> : t.company ? <div><dt>Company</dt><dd>{t.company}</dd></div> : null}
+            </dl>
+            <footer class="z-ov-links">
+              <a href={url(`intus/o/${t.id}`)}>Details</a>
+              {t.published ? <a href={url(`intus/o/${t.id}/rooms`)}>Rooms</a> : null}
+              {t.published ? <a href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
+            </footer>
+          </article>
+        ))}
+      </div>
+
+      <div class="z-card z-table-wrap z-intus-table" data-table>
+        <table class="z-table">
+          <thead>
+            <tr>
+              {COLS.map(([k, label, wide]) => <th class:list={[{ 'z-col-wide': wide }]} aria-sort="none" data-col={k}><button type="button" data-sort-col={k}>{label}<i aria-hidden="true"></i></button></th>)}
+              <th><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ t, ended, data }) => (
+              <tr data-item {...data}>
+                <td><a href={url(`intus/o/${t.id}`)}><b>{t.title}</b>{t.subtitle ? <small class="muted">{t.subtitle}</small> : null}</a></td>
+                <td>{ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}</td>
+                <td class="z-col-wide z-mono-sm" data-no-i18n>{t.id}</td>
+                <td class="nowrap">{day(t.created)}</td>
+                <td class="z-col-wide nowrap">{day(t.updated)}</td>
+                <td class:list={['nowrap', { warn: ended }]}>{t.expires ? lastDay(t.expires) : <span class="muted">—</span>}</td>
+                {owner && <td class="z-col-wide" data-no-i18n>{t.owner_name ?? '—'}</td>}
+                {anyCompany && <td class="z-col-wide" data-no-i18n>{t.company ?? '—'}</td>}
+                <td class="z-intus-rowlinks">
+                  {t.published ? <a class="z-link" href={tourLink(t.id)} target="_blank" rel="noopener">Open ↗</a> : null}
+                  <a class="z-link z-col-wide" href={url(`intus/o/${t.id}`)}>Details</a>
+                  <a class="z-link danger" href={`${url(`intus/o/${t.id}`)}#delete`}>Delete</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted z-intus-nohits" data-nohits hidden>No tours match the search.</p>
     </div>
   )}
 </IntusShell>
+
+<script>
+  import { initTourList } from '../../scripts/intus-list';
+  initTourList();
+</script>

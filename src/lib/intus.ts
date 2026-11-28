@@ -109,30 +109,41 @@ export type Quality = keyof typeof QUALITY;
 export type Settings = {
   quality: Quality; removePeople: boolean; removeText: string; fps: number; adaptive: boolean; skipBlurry: boolean;
   depth: boolean; floaters: 'off' | 'mild' | 'moderate'; lite: number; crop: number; eyeHeight: number; start: string; end: string; maxMb?: number; thin?: 'adaptive' | 'uniform'; liteMax?: number;
+  // the choices intus studio had under Advanced
+  up: Up; collision: boolean; freshRooms: boolean; maxSize: number;
 };
+export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
+export type Up = (typeof UPS)[number];
 export const DEFAULT_SETTINGS: Settings = {
   quality: 'high', removePeople: true, removeText: 'person; shadow of a person; hand; selfie stick', fps: 3, adaptive: true, skipBlurry: true,
   depth: true, floaters: 'mild', lite: 30, crop: 5, eyeHeight: 1.6, start: '', end: '',
+  up: 'auto', collision: true, freshRooms: false, maxSize: 1.5,
 };
 const clamp = (n: number, lo: number, hi: number, d: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d);
 const TIME_RE = /^(\d{1,2}:)?\d{1,2}(:\d{1,2})?(\.\d+)?$/;
 export function cleanSettings(f: Record<string, unknown>): Settings {
   const d = DEFAULT_SETTINGS, s = (k: string) => (f[k] === undefined || f[k] === null ? '' : String(f[k]));
   const bool = (k: keyof Settings) => (f[k] === undefined ? (d[k] as boolean) : f[k] === true || f[k] === 'on' || f[k] === '1' || f[k] === 'true');
+  // a number that is missing (settings saved before the field existed, or a field left empty) is the default, not the lowest value
+  const num = (k: keyof Settings, lo: number, hi: number) => (s(k).trim() === '' ? (d[k] as number) : clamp(Number(s(k)), lo, hi, d[k] as number));
   return {
     quality: (s('quality') in QUALITY ? s('quality') : d.quality) as Quality,
     removePeople: bool('removePeople'),
     removeText: s('removeText').replace(/[^\p{L}\p{N} ;,'-]/gu, '').slice(0, 200).trim() || d.removeText,
-    fps: clamp(Number(s('fps')), 1, 6, d.fps),
+    fps: num('fps', 1, 6),
     adaptive: bool('adaptive'),
     skipBlurry: bool('skipBlurry'),
     depth: bool('depth'),
     floaters: (['off', 'mild', 'moderate'].includes(s('floaters')) ? s('floaters') : d.floaters) as Settings['floaters'],
-    lite: clamp(Number(s('lite')), 15, 60, d.lite),
-    crop: clamp(Number(s('crop')), 2, 20, d.crop),
-    eyeHeight: clamp(Number(s('eyeHeight')), 1.2, 2, d.eyeHeight),
+    lite: num('lite', 15, 60),
+    crop: num('crop', 2, 20),
+    eyeHeight: num('eyeHeight', 1.2, 2),
     start: TIME_RE.test(s('start').trim()) ? s('start').trim() : '',
     end: TIME_RE.test(s('end').trim()) ? s('end').trim() : '',
+    up: ((UPS as readonly string[]).includes(s('up')) ? s('up') : d.up) as Up,
+    collision: bool('collision'),
+    freshRooms: bool('freshRooms'),
+    maxSize: num('maxSize', 0.2, 5),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
@@ -148,7 +159,13 @@ export type Tour = {
   id: string; owner_id: string; company: string | null; title: string; subtitle: string | null; eyebrow: string | null; lang: string;
   status: 'draft' | 'queued' | 'processing' | 'ready' | 'failed'; version_id: string | null; settings: string | null;
   published: number; imported: number; created: number; updated: number;
+  /** The last day the tour is shown (YYYY-MM-DD), or null for no end. */
+  expires: string | null;
 };
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Today's date where the tours are made (Sweden), as YYYY-MM-DD. */
+export const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date());
+export const isExpired = (t: Pick<Tour, 'expires'>) => !!t.expires && today() > t.expires;
 export const TOUR_ID_RE = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
 export function slugify(s: string) {
@@ -224,6 +241,141 @@ export async function updateTour(u: User, tourId: string, f: { title: string; su
     const tj = await readTourJson(tourId);
     if (tj) await writeTourJson(tourId, { ...tj, ...fields });
   }
+}
+
+/** A start point as the viewer copies it with P (`"spawn": {"position": [x, y, z], "yaw": 12.5}`), or the bare object. */
+export function parseSpawn(text: string) {
+  let d: any;
+  try { d = JSON.parse(text.trim().replace(/,\s*$/, '').replace(/^"spawn"\s*:\s*/, '')); } catch { throw new Error('The start point is not readable. Paste the line the viewer copies when you press P.'); }
+  const p = d?.position;
+  if (!Array.isArray(p) || p.length !== 3 || !p.every((v: unknown) => Number.isFinite(Number(v)))) throw new Error('A start point needs a position [x, y, z].');
+  const num = (v: unknown) => +Number(v).toFixed(3);
+  return { position: p.map(num), yaw: Number.isFinite(Number(d.yaw)) ? num(d.yaw) : 0, ...(Number.isFinite(Number(d.pitch)) ? { pitch: num(d.pitch) } : {}) };
+}
+
+/**
+ * How the tour is shown: eye height, the last day it is available and, for a tour without rooms, the start point.
+ * A published tour gets them in its tour.json right away.
+ */
+export async function updateViewing(u: User, tourId: string, f: { eyeHeight: string; expires: string; spawn?: string }) {
+  const t = await getTour(u, tourId);
+  if (!t) throw new Error('Tour not found.');
+  const expires = f.expires.trim();
+  if (expires && !(DATE_RE.test(expires) && !Number.isNaN(Date.parse(expires)))) throw new Error('Give the last day as a date.');
+  const s = settingsOf(t.settings);
+  const eye = f.eyeHeight.trim() === '' ? s.eyeHeight : clamp(Number(f.eyeHeight.replace(',', '.')), 1.2, 2, s.eyeHeight);
+  const spawn = f.spawn?.trim() ? parseSpawn(f.spawn) : null;
+  if (spawn && !t.published) throw new Error('The start point can be set once the tour is published.');
+  await db().prepare('UPDATE intus_tours SET expires = ?, settings = ?, updated = ? WHERE id = ?')
+    .bind(expires || null, JSON.stringify({ ...s, eyeHeight: eye }), Date.now(), tourId).run();
+  if (t.published && toursBucket()) {
+    const tj = await readTourJson(tourId);
+    if (tj) {
+      const next = { ...tj, eyeHeight: eye, ...(spawn ? { spawn } : {}) };
+      if (expires) next.expires = expires; else delete next.expires;
+      await writeTourJson(tourId, next);
+    }
+  }
+}
+
+/** Puts what Intus admin decides (the last day) back into a tour.json that processing has just written. */
+async function stampTourJson(tourId: string) {
+  const t = await one<Tour>('SELECT * FROM intus_tours WHERE id = ?', tourId);
+  if (!t?.expires || !toursBucket()) return;
+  const tj = await readTourJson(tourId);
+  if (tj && tj.expires !== t.expires) await writeTourJson(tourId, { ...tj, expires: t.expires });
+}
+
+// ---- rooms and floor map (what intus studio's room editor did)
+
+const ROOM_ID_RE = /^[A-Za-z0-9_-]{1,24}$/;
+const fin = (v: unknown) => Number.isFinite(Number(v));
+const r3 = (v: unknown) => +Number(v).toFixed(3);
+
+/**
+ * Stores the rooms drawn in the room editor: names, shapes, start points, which room visitors start in and which
+ * rooms are hidden on the map. Storeys, plan pictures and the map's angle come from processing and are kept as they are.
+ */
+export async function saveMap(u: User, tourId: string, input: any) {
+  const t = await getTour(u, tourId);
+  if (!t) throw new Error('Tour not found.');
+  if (!t.published || !toursBucket()) throw new Error('This tour is not published yet.');
+  const tj = await readTourJson(tourId);
+  const old = tj?.map;
+  if (!old || !Array.isArray(old.levels) || !old.levels.length) throw new Error('This tour has no floor map yet. Process it again to get one.');
+  const list: any[] = Array.isArray(input?.rooms) ? input.rooms : [];
+  if (list.length > 200) throw new Error('Too many rooms.');
+  const before = new Map<string, any>((Array.isArray(old.rooms) ? old.rooms : []).map((r: any) => [String(r.id), r]));
+  const seen = new Set<string>();
+  const rooms = list.map((r) => {
+    const id = String(r?.id ?? '');
+    if (!ROOM_ID_RE.test(id) || seen.has(id)) throw new Error('A room has a bad or repeated id.');
+    seen.add(id);
+    const level = Number(r.level);
+    if (!Number.isInteger(level) || !old.levels[level]) throw new Error('A room is on a storey that does not exist.');
+    const rects = (Array.isArray(r.rects) ? r.rects : []).slice(0, 40)
+      .filter((q: any) => Array.isArray(q) && q.length === 4 && q.every(fin) && Number(q[2]) > Number(q[0]) && Number(q[3]) > Number(q[1]))
+      .map((q: any) => q.map(r3));
+    if (!rects.length) throw new Error(`The room “${String(r.name || id).slice(0, 40)}” has no area.`);
+    const out: any = { ...(before.get(id) ?? {}), id, name: String(r.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), level, kind: r.kind === 'stairs' ? 'stairs' : 'room', rects };
+    const p = r.start?.position;
+    if (Array.isArray(p) && p.length === 3 && p.every(fin)) out.start = { position: p.map(r3), yaw: fin(r.start.yaw) ? +Number(r.start.yaw).toFixed(1) : 0 };
+    else delete out.start;
+    if (r.hidden) out.hidden = true; else delete out.hidden;
+    if (out.kind === 'stairs' && Number.isInteger(Number(r.top)) && old.levels[Number(r.top)]) out.top = Number(r.top);
+    return out;
+  });
+  const startRoom = rooms.some((r) => r.id === input?.startRoom) ? String(input.startRoom) : null;
+  const map = { ...old, rooms, startRoom, edited: true };
+  const start = rooms.find((r) => r.id === startRoom)?.start;
+  await writeTourJson(tourId, { ...tj, map, ...(start ? { spawn: { position: start.position, yaw: start.yaw } } : {}) });
+  await db().prepare('UPDATE intus_tours SET updated = ? WHERE id = ?').bind(Date.now(), tourId).run();
+  return { rooms: rooms.length };
+}
+
+/** One of a published tour's own pictures (the plan of a storey), for the room editor. */
+export async function tourPicture(u: User, tourId: string, file: string) {
+  if (!OUTPUT_RE.test(file) || !/\.(webp|png|jpe?g)$/i.test(file)) return null;
+  if (!(await getTour(u, tourId))) return null;
+  return (await toursBucket()?.get(`${tourId}/${file}`)) ?? null;
+}
+
+async function emptyPrefix(b: R2Bucket, prefix: string) {
+  let n = 0, cursor: string | undefined;
+  do {
+    const r = await b.list({ prefix, cursor });
+    const keys = r.objects.map((o) => o.key);
+    if (keys.length) { await b.delete(keys); n += keys.length; }
+    cursor = r.truncated ? r.cursor : undefined;
+  } while (cursor);
+  return n;
+}
+
+/**
+ * Removes a tour for good: its published files (the link stops working), the uploaded video and photos,
+ * the pictures from processing, and its rows. A processing that is running is cancelled first.
+ * Visit statistics already collected in Probe are not touched.
+ */
+export async function deleteTour(u: User, tourId: string) {
+  const t = await getTour(u, tourId);
+  if (!t) throw new Error('Tour not found.');
+  const jobs = await all<Pick<Job, 'id' | 'status'>>('SELECT id, status FROM intus_jobs WHERE tour_id = ?', tourId);
+  for (const j of jobs) if (j.status === 'queued' || j.status === 'running') await cancelJob(u, j.id).catch(() => {});
+  const tours = toursBucket(), ups = uploadsBucket();
+  if (t.published && !tours) throw new Error('The tour store is not connected, so the published files cannot be removed.');
+  let files = 0;
+  if (tours) files += await emptyPrefix(tours, `${tourId}/`);
+  if (ups) {
+    for (const up of await listUploads(tourId)) if (up.status === 'uploading' && up.upload_id) await ups.resumeMultipartUpload(up.r2_key, up.upload_id).abort().catch(() => {});
+    files += await emptyPrefix(ups, `${tourId}/`);
+    for (const j of jobs) files += await emptyPrefix(ups, `previews/${j.id}/`);
+  }
+  await db().batch([
+    db().prepare('DELETE FROM intus_jobs WHERE tour_id = ?').bind(tourId),
+    db().prepare('DELETE FROM intus_uploads WHERE tour_id = ?').bind(tourId),
+    db().prepare('DELETE FROM intus_tours WHERE id = ?').bind(tourId),
+  ]);
+  return { title: t.title, files };
 }
 
 /** Files of a published tour, for the details page. */
@@ -501,6 +653,7 @@ export async function finishJob(j: Job, f: { ok: boolean; error?: string; result
       db().prepare("UPDATE intus_jobs SET status = 'done', progress = 1, result = ?, finished = ?, heartbeat = ? WHERE id = ?").bind(JSON.stringify(f.result ?? {}).slice(0, 4000), now, now, j.id),
       db().prepare("UPDATE intus_tours SET status = 'ready', published = 1, updated = ? WHERE id = ?").bind(now, j.tour_id),
     ]);
+    await stampTourJson(j.tour_id).catch(() => {});
   } else {
     await db().batch([
       db().prepare("UPDATE intus_jobs SET status = 'failed', error = ?, finished = ?, heartbeat = ? WHERE id = ?").bind(String(f.error || 'Processing failed.').slice(0, 1000), now, now, j.id),

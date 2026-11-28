@@ -5,8 +5,11 @@
 //   POST upload-remove   { id }
 //   GET  status          ?tour                        → the tour, its latest job (with its previews) and its uploads (for live progress)
 //   GET  preview         ?job&step                    → a job's picture of one step (JPEG)
+//   GET  tour-json       ?tour                        → the published tour.json (for the room editor)
+//   GET  tour-file       ?tour&file                   → one of the tour's pictures (the plan of a storey)
+//   POST tour-map        { tour, map }                → saves the rooms drawn in the room editor; live right away
 import type { APIRoute } from 'astro';
-import { completeUpload, failStaleJobs, getPreview, getTour, hasIntus, latestJob, listPreviews, listUploads, removeUpload, startUpload, uploadPart } from '../../../lib/intus';
+import { completeUpload, failStaleJobs, getPreview, getTour, hasIntus, latestJob, listPreviews, listUploads, readTourJson, removeUpload, saveMap, startUpload, tourPicture, uploadPart } from '../../../lib/intus';
 import { me } from '../../../lib/users';
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -50,6 +53,21 @@ export const ALL: APIRoute = async (ctx) => {
       const o = await getPreview(u, String(sp.get('job') || ''), String(sp.get('step') || ''));
       if (!o) return json({ error: 'No such picture.' }, 404);
       return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable' } });
+    }
+    if (op === 'tour-json' && m === 'GET') {
+      const t = await getTour(u, String(sp.get('tour') || ''));
+      const tj = t?.published ? await readTourJson(t.id) : null;
+      if (!tj) return json({ error: 'This tour is not published yet.' }, 404);
+      return json({ tour: tj });
+    }
+    if (op === 'tour-file' && m === 'GET') {
+      const o = await tourPicture(u, String(sp.get('tour') || ''), String(sp.get('file') || ''));
+      if (!o) return json({ error: 'No such picture.' }, 404);
+      return new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType || 'image/webp', 'cache-control': 'private, max-age=60' } });
+    }
+    if (op === 'tour-map' && m === 'POST') {
+      const b: any = await ctx.request.json();
+      return json({ ok: true, ...(await saveMap(u, String(b.tour || ''), b.map)) });
     }
     return json({ error: 'Unknown call.' }, 404);
   } catch (e: any) {
