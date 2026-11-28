@@ -105,7 +105,7 @@ export type Quality = keyof typeof QUALITY;
 
 export type Settings = {
   quality: Quality; removePeople: boolean; removeText: string; fps: number; adaptive: boolean; skipBlurry: boolean;
-  depth: boolean; floaters: 'off' | 'mild' | 'moderate'; lite: number; crop: number; eyeHeight: number; start: string; end: string;
+  depth: boolean; floaters: 'off' | 'mild' | 'moderate'; lite: number; crop: number; eyeHeight: number; start: string; end: string; maxMb?: number;
 };
 export const DEFAULT_SETTINGS: Settings = {
   quality: 'high', removePeople: true, removeText: 'person; shadow of a person; hand; selfie stick', fps: 3, adaptive: true, skipBlurry: true,
@@ -130,6 +130,8 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     eyeHeight: clamp(Number(s('eyeHeight')), 1.2, 2, d.eyeHeight),
     start: TIME_RE.test(s('start').trim()) ? s('start').trim() : '',
     end: TIME_RE.test(s('end').trim()) ? s('end').trim() : '',
+    // not in the form yet: size limit of the published full version in MB (0 = keep every splat); the worker's default is 19
+    ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
   };
 }
 export const settingsOf = (json: string | null | undefined): Settings => { try { return cleanSettings(json ? JSON.parse(json) : {}); } catch { return DEFAULT_SETTINGS; } };
