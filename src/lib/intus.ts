@@ -309,7 +309,7 @@ export const PART_SIZE = 32 * 1024 * 1024; // every part but the last is exactly
 export const MAX_UPLOAD = 40 * 1024 ** 3;
 const ACCEPT = /\.(osv|insv|360|mp4|mov|m4v|mkv|avi|lrv|jpg|jpeg|png|tif|tiff|heic|dng|webp|ply)$/i;
 /** With a finished splat (.ply) come the cameras of its dataset: sparse/0 and the training run's scene_transform.json. */
-export const CAMERA_FILES = ['images.bin', 'images.txt', 'cameras.bin', 'cameras.txt', 'points3D.bin', 'points3D.txt', 'scene_transform.json'];
+export const CAMERA_FILES = ['images.bin', 'images.txt', 'cameras.bin', 'cameras.txt', 'points3D.bin', 'points3D.txt', 'gauge.txt', 'scene_transform.json'];
 export const isSplatFile = (name: string) => /\.ply$/i.test(name);
 const acceptable = (name: string) => ACCEPT.test(name) || CAMERA_FILES.includes(name);
 
