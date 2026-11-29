@@ -20,7 +20,7 @@ if (Astro.request.method === 'POST') {
         brand: { eyebrow: String(f.get('eyebrow') || ''), color: String(f.get('color') || ''), logo: String(f.get('logo') || '') },
         versions: f.get('versionMode') === 'chosen' ? versions : null,
       });
-      notice = 'Intus settings saved.';
+      notice = 'Viztus settings saved.';
     } else { await setPlan(user, uid, String(f.get('plan')) as Plan, Astro.request); notice = 'Plan updated.'; }
   } catch (e: any) { error = e.message; }
 }
@@ -77,12 +77,12 @@ const paid = memberships.filter((m) => m.access === 'pro' && (p.plan === 'pro' |
     </div>
   </section>
   <section class="z-card z-intus-access" id="intus">
-    <div class="z-card-head"><span class="z-card-title">Intus</span>
+    <div class="z-card-head"><span class="z-card-title">Viztus</span>
       {p.plan === 'owner' ? <span class="z-chip pro">Always on for the service owner</span> : intus?.enabled ? <span class="z-chip pro">Has access</span> : <span class="z-chip">No access</span>}
     </div>
     <form method="post" class="z-intus-form">
       <input type="hidden" name="form" value="intus" />
-      <label class="z-opt"><input type="checkbox" name="enabled" checked={p.plan === 'owner' || !!intus?.enabled} disabled={p.plan === 'owner'} /><span><b>Access to Intus admin</b><small class="muted">Makes and manages virtual tours. Chooses between Intus admin and Probe after signing in.</small></span></label>
+      <label class="z-opt"><input type="checkbox" name="enabled" checked={p.plan === 'owner' || !!intus?.enabled} disabled={p.plan === 'owner'} /><span><b>Access to Viztus Studio</b><small class="muted">Makes and manages virtual tours. Chooses between Viztus Studio and Probe after signing in.</small></span></label>
       {p.plan === 'owner' && <input type="hidden" name="enabled" value="on" />}
       <div class="z-intus-grid">
         <label class="z-field">Company or broker firm<input class="z-input" name="company" value={intus?.company ?? ''} placeholder="e.g. Svenska Mäklarhuset" /><small>People in the same company see each other's tours.</small></label>
@@ -105,9 +105,9 @@ const paid = memberships.filter((m) => m.access === 'pro' && (p.plan === 'pro' |
             <label class="z-opt"><input type="checkbox" name="versions" value={v.id} checked={allowed?.includes(v.id)} /><span>{v.label} {v.is_default ? <span class="z-chip pro">default</span> : null} {v.status === 'testing' ? <span class="z-chip">testing</span> : null}</span></label>
           ))}
         </div>
-        <small class="muted">Versions are added under <a href={url('admin/intus')}>Admin → Intus</a>.</small>
+        <small class="muted">Versions are added under <a href={url('admin/viztus')}>Admin → Viztus</a>.</small>
       </fieldset>
-      <div><button class="z-btn z-btn-primary" type="submit">Save Intus settings</button></div>
+      <div><button class="z-btn z-btn-primary" type="submit">Save Viztus settings</button></div>
     </form>
   </section>
 </AdminShell>

@@ -1135,7 +1135,7 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .z-start-note { margin-top: 22px; font-size: 13px; }
 @media (max-width: 720px) { .z-start-grid { grid-template-columns: 1fr; } .z-start { padding-top: 24px; } }
 
-/* ---------------------------------------------------------------- Intus admin */
+/* ---------------------------------------------------------------- Viztus Studio */
 .z-intus-logo { gap: 8px; align-items: baseline !important; }
 .z-intus-word { font-family: 'Hubot Sans', Inter, sans-serif; font-weight: 700; font-size: 23px; letter-spacing: -0.02em; }
 .z-intus-tag { font-size: 11.5px; color: var(--_theme---text-muted); white-space: nowrap; }
@@ -1212,7 +1212,7 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .z-inline-edit > summary::-webkit-details-marker { display: none; }
 .z-version-form { margin-top: 12px; padding: 14px; border: 1px solid var(--_theme---border); border-radius: 12px; }
 
-/* ---- Intus room editor: a dark workspace in both themes, since the plan pictures and the 3D map are drawn for dark */
+/* ---- Viztus room editor: a dark workspace in both themes, since the plan pictures and the 3D map are drawn for dark */
 .z-rooms { --zr-bg: #0d0d0e; --zr-panel: #141416; --zr-panel-2: #1a1a1d; --zr-ink: #f4f1ec; --zr-muted: rgba(244,241,236,.62); --zr-faint: rgba(244,241,236,.4);
   --zr-line: rgba(244,241,236,.12); --zr-line-2: rgba(244,241,236,.22); --zr-accent: #e8dcc7; --zr-bad: #f08a7a;
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--zr-bg); color: var(--zr-ink); font-size: 14px; color-scheme: dark; }
@@ -1274,7 +1274,7 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
   .zr-top { padding: 10px 12px; gap: 8px; } .zr-open { display: none; } .zr-title b { max-width: 60vw; } .zr-msg { margin-left: 0; flex-basis: 100%; order: 9; } .zr-msg:empty { display: none; }
 }
 
-/* ---- Intus tour list: tiles or a sortable table */
+/* ---- Viztus tour list: tiles or a sortable table */
 .z-intus-list { display: flex; flex-direction: column; gap: 16px; }
 .z-intus-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
 .z-intus-toolbar .z-input[type='search'] { width: min(280px, 100%); padding: 8px 12px; }

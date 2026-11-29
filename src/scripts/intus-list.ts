@@ -1,4 +1,4 @@
-// The tour list in Intus admin: tiles or a table, sorted and searched in the browser. The choice of view and
+// The tour list in Viztus Studio: tiles or a table, sorted and searched in the browser. The choice of view and
 // sorting is remembered on this device.
 type Prefs = { view?: 'tiles' | 'list'; sort?: string; dir?: 'asc' | 'desc' };
 const KEY = 'intus-list';

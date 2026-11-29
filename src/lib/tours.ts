@@ -1,4 +1,4 @@
-// Virtual tours (Intus): visits, what they add up to, and the tour's own description (title, rooms, floor plans).
+// Virtual tours (Viztus): visits, what they add up to, and the tour's own description (title, rooms, floor plans).
 import { db } from './server';
 
 export const TOUR_RE = /^[a-z0-9][a-z0-9-]{0,59}$/;

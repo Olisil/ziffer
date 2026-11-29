@@ -36,3 +36,23 @@ jobs:
         run: bash cloudflare/step.sh Database npx wrangler d1 migrations apply DB --remote
       - name: Deploy
         run: bash cloudflare/step.sh Deploy npx wrangler deploy
+
+  # The tour viewer (github.com/Olisil/intus) is served at viztus.com from this Cloudflare account.
+  # Run this workflow by hand after a change to the viewer.
+  viewer:
+    name: Tour viewer (viztus.com)
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: Olisil/intus
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx astro build
+      - name: Deploy
+        run: npx --yes wrangler@4 deploy --config cloudflare/viewer.jsonc

@@ -7,7 +7,7 @@ import { relay, relayed, shouldRelay } from './lib/relay';
 
 // Public, cookieless tracker endpoints never touch Clerk.
 // (and Stripe’s webhook, which is verified by its signature, the MCP endpoint, which takes an agent key,
-// the Intus GPU workers, which carry the worker key, and the parts of an Intus upload, which carry a ticket)
+// the Viztus GPU workers, which carry the worker key, and the parts of an Viztus upload, which carry a ticket)
 const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`);
 const PUBLIC = [`${BASE}/sign-in`, `${BASE}/sign-up`];
 const isPublic = (p: string) => PUBLIC.some((x) => p === x || p.startsWith(x + '/'));
@@ -58,7 +58,11 @@ const localized: MiddlewareHandler = async (context, next) => {
 const DIRECT_HOST = new URL(DIRECT_HOME).hostname;
 const onDirect = (p: string) => p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`);
 
+// studio.viztus.com is a short way in to Viztus Studio, which lives on the public address with the sign-in.
+const STUDIO_HOST = 'studio.viztus.com';
+
 const routed: MiddlewareHandler = (context, next) => {
+  if (context.url.hostname === STUDIO_HOST) return Response.redirect(`${APP_HOME}${BASE}/studio`, 302);
   if (context.url.hostname === DIRECT_HOST && !onDirect(context.url.pathname)) {
     return context.request.method === 'GET' || context.request.method === 'HEAD'
       ? Response.redirect(`${APP_HOME}${context.url.pathname.startsWith(BASE) ? context.url.pathname : BASE}${context.url.search}`, 302)

@@ -10,7 +10,7 @@ export const SV: Record<string, string> = {
   // Overview
   'All sites · last 7 days': 'Alla sajter · senaste 7 dagarna', 'Visitors': 'Besökare', 'On sites now': 'På sajterna nu', 'Rage clicks': 'Ilskeklick', 'Engagement': 'Engagemang',
   'Scroll': 'Scroll', 'Rage': 'Ilska', 'Top page': 'Toppsida', 'Waiting for the first visit': 'Väntar på första besöket', 'Install snippet': 'Installationskod', 'New': 'Ny',
-  'All sites together': 'Alla sajter tillsammans', 'Sessions per day': 'Sessioner per dag', 'Intus tour statistics': 'Statistik för Intus-visningar',
+  'All sites together': 'Alla sajter tillsammans', 'Sessions per day': 'Sessioner per dag', 'Viztus tour statistics': 'Statistik för Viztus-visningar',
   'Visits, time per room and walking paths appear here once the tour data is connected.': 'Besök, tid per rum och gångvägar visas här när visningsdatan är kopplad.',
   'Welcome to Probe': 'Välkommen till Probe', 'Set up your first project': 'Skapa ditt första projekt',
   // New project / environment
@@ -18,7 +18,7 @@ export const SV: Record<string, string> = {
   'A project groups up to four places you measure — a website, a virtual tour, later games and VR — and the people who work on them.': 'Ett projekt samlar upp till fyra platser du mäter – en webbplats, en virtuell visning, senare spel och VR – och personerna som arbetar med dem.',
   'Project name': 'Projektnamn', 'Usually the client or brand.': 'Oftast kunden eller varumärket.', 'Environment': 'Miljö', 'Environments': 'Miljöer',
   'A website with the Probe snippet — page views, heatmaps, sessions.': 'En webbplats med Probe-koden – sidvisningar, värmekartor, sessioner.',
-  'An Intus tour — rooms, walking paths, floor-plan heatmaps.': 'En Intus-visning – rum, gångvägar, värmekartor på planritningen.',
+  'A Viztus tour — rooms, walking paths, floor-plan heatmaps.': 'En Viztus-visning – rum, gångvägar, värmekartor på planritningen.',
   'Name': 'Namn', 'Domain': 'Domän', "For Web: the site's address. www and subdomains are included.": 'För webb: sajtens adress. www och underdomäner ingår.',
   'The site is reserved for your project for 7 days and confirmed as soon as the first visit arrives through its snippet.': 'Sajten reserveras för ditt projekt i 7 dagar och bekräftas så fort det första besöket kommer in via koden.',
   'Create project': 'Skapa projekt', 'example.se, or Company homepage': 'example.se, eller Företagets webbplats', 'Company': 'Företag', 'Add an environment': 'Lägg till en miljö', 'Add environment': 'Lägg till miljö',
@@ -194,7 +194,7 @@ export const SV: Record<string, string> = {
   'For heatmaps, a visitor’s browser occasionally sends a copy of the page layout (at most every few days per page). Scripts and form values are removed first; add': 'För värmekartor skickar en besökares webbläsare ibland en kopia av sidans layout (som mest med några dagars mellanrum per sida). Skript och formulärvärden tas bort först; lägg till',
   'to any element that should be blanked out.': 'på element som ska maskas.',
   'Statistics and page snapshots are stored in data centres in the EU.': 'Statistik och sidbilder lagras i datacenter inom EU.',
-  'Delete environment': 'Radera miljö', 'Type': 'Skriv', 'to confirm': 'för att bekräfta', 'Virtual tour environment': 'Miljö för virtuell visning', 'Connect the Intus tour statistics': 'Koppla statistiken för Intus-visningar',
+  'Delete environment': 'Radera miljö', 'Type': 'Skriv', 'to confirm': 'för att bekräfta', 'Virtual tour environment': 'Miljö för virtuell visning', 'Connect the Viztus tour statistics': 'Koppla statistiken för Viztus-visningar',
   'This environment will show tour visits, time per room, walking paths and floor-plan heatmaps. The data already lives in the': 'Den här miljön kommer att visa besök i visningen, tid per rum, gångvägar och värmekartor på planritningen. Datan finns redan i tjänsten',
   'service; the next step links it here so you sign in once and see tours next to websites.': '; nästa steg kopplar den hit så att du loggar in en gång och ser visningar bredvid webbplatser.',
   // Reports
@@ -257,7 +257,7 @@ export const SV: Record<string, string> = {
   'Probe noticed a new layout across': 'Probe märkte en ny layout på', 'Yesterday had': 'I går var det', 'Yesterday had only': 'I går var det bara', 'The overall score went from': 'Totalpoängen gick från', 'to': 'till',
   // Remaining page text
   'Everything in Pro, never billed': 'Allt i Pro, debiteras aldrig', 'Given by Nassau': 'Ges av Nassau', 'Change plan': 'Byt plan', 'None yet.': 'Inga än.', 'You’re not in any projects yet.': 'Du är inte med i några projekt än.',
-  'Intus tours': 'Intus-visningar', 'Scroll inside the frame. It refreshes every few days as visitors arrive.': 'Scrolla i ramen. Den uppdateras med några dagars mellanrum när besökare kommer.',
+  'Viztus tours': 'Viztus-visningar', 'Scroll inside the frame. It refreshes every few days as visitors arrive.': 'Scrolla i ramen. Den uppdateras med några dagars mellanrum när besökare kommer.',
   'Probe starts a new version when the site’s layout changes for real: the shared header, menu or footer changes, many pages get a new layout, or the start page is redesigned — and the change sticks across visits. Text edits don’t count, but they do trigger new audits. The date is when the new layout first appeared and can’t be changed. Merge a version back if it wasn’t a real release.':
     'Probe startar en ny version när sajtens layout ändras på riktigt: det gemensamma sidhuvudet, menyn eller sidfoten ändras, många sidor får en ny layout, eller startsidan görs om – och ändringen består mellan besöken. Textändringar räknas inte, men de startar nya granskningar. Datumet är när den nya layouten först dök upp och kan inte ändras. Slå ihop en version igen om det inte var en riktig release.',
   'failing': 'underkänd', 'passes': 'godkänd', 'needs work': 'behöver arbete', 'needs work (half the points)': 'behöver arbete (halva poängen)', 'HTTPS': 'HTTPS',
@@ -274,8 +274,8 @@ export const SV: Record<string, string> = {
   'Bars': 'Staplar', 'Line': 'Linje', 'Chart type': 'Diagramtyp',
   // Virtual tours
   'Visits': 'Besök', 'Floor plan': 'Planritning', 'Tours': 'Visningar', 'No tour visits yet': 'Inga besök i visningen än',
-  'Visits show up here as soon as the tour viewer sends them to Probe. Settings has the line to add to the viewer, and a way to bring in earlier visits from Intus statistics.': 'Besök visas här så snart visningen skickar dem till Probe. Under Inställningar finns raden som läggs till i visningen, och ett sätt att hämta in tidigare besök från Intus-statistiken.',
-  'Connect the tour viewer': 'Koppla visningen', 'Connect the tour viewer in Settings, or bring in earlier visits from Intus statistics.': 'Koppla visningen under Inställningar, eller hämta in tidigare besök från Intus-statistiken.',
+  'Visits show up here as soon as the tour viewer sends them to Probe. Settings has the line to add to the viewer, and a way to bring in earlier visits from Viztus statistics.': 'Besök visas här så snart visningen skickar dem till Probe. Under Inställningar finns raden som läggs till i visningen, och ett sätt att hämta in tidigare besök från Viztus-statistiken.',
+  'Connect the tour viewer': 'Koppla visningen', 'Connect the tour viewer in Settings, or bring in earlier visits from Viztus statistics.': 'Koppla visningen under Inställningar, eller hämta in tidigare besök från Viztus-statistiken.',
   'Median time': 'Mediantid', 'Rooms per visit': 'Rum per besök', 'On mobile': 'På mobil', 'Rooms': 'Rum', 'Time': 'Tid', 'Avg. time': 'Snittid',
   'Visits of five seconds or more': 'Besök på fem sekunder eller mer', 'Half of the visits were longer than this': 'Hälften av besöken var längre än så',
   'Rooms a visitor walked into, on average': 'Rum som en besökare gick in i, i snitt', 'Rooms entered, on average': 'Besökta rum, i snitt', 'Share of visits on a touch screen': 'Andel besök på pekskärm',
@@ -284,13 +284,13 @@ export const SV: Record<string, string> = {
   'Replay this visit on the floor plan': 'Spela upp besöket på planritningen', 'Newest': 'Nyast', 'Longest': 'Längst', 'Newer': 'Nyare', 'Older': 'Äldre', 'Sort': 'Sortering', 'Floor': 'Plan',
   'Remove this visit (for example your own test)': 'Ta bort det här besöket (till exempel ditt eget test)', 'Remove this visit': 'Ta bort det här besöket',
   'Walked': 'Gått', 'Looked at': 'Tittat på', 'Routes': 'Vägar', 'Play again': 'Spela igen', 'Show all visits': 'Visa alla besök', 'No movement recorded in this period.': 'Ingen rörelse registrerad under perioden.',
-  'This tour has no floor plan yet, so the heat is shown without walls. Add rooms in Intus Studio and they appear here.': 'Visningen har ingen planritning än, så värmen visas utan väggar. Lägg till rum i Intus Studio så dyker de upp här.',
+  'This tour has no floor plan yet, so the heat is shown without walls. Add rooms in Viztus Studio and they appear here.': 'Visningen har ingen planritning än, så värmen visas utan väggar. Lägg till rum i Viztus Studio så dyker de upp här.',
   'Add the tour files address in Settings to see walls, room names and the plan drawing behind the heat.': 'Ange adressen till visningens filer under Inställningar för att se väggar, rumsnamn och planritningen bakom värmen.',
   'No visits have arrived yet.': 'Inga besök har kommit in än.',
-  'The Intus viewer sends each visit to the address in this line. Put it in the head of the viewer page; several addresses can be listed with a space between them.': 'Intus-visningen skickar varje besök till adressen i den här raden. Lägg den i head på visningssidan; flera adresser kan anges med mellanslag emellan.',
+  'The Viztus viewer sends each visit to the address in this line. Put it in the head of the viewer page; several addresses can be listed with a space between them.': 'Viztus-visningen skickar varje besök till adressen i den här raden. Lägg den i head på visningssidan; flera adresser kan anges med mellanslag emellan.',
   'The key isn’t a secret: it only lets the viewer add visits, never read them. Set a domain below and only the viewer on that site can send.': 'Nyckeln är ingen hemlighet: den låter bara visningen lägga till besök, aldrig läsa dem. Ange en domän nedan så kan bara visningen på den sajten skicka.',
-  'Bring in earlier visits': 'Hämta in tidigare besök', 'From Intus statistics': 'Från Intus-statistiken', 'Bring in visits': 'Hämta besök', 'Intus statistics address': 'Adress till Intus-statistiken', 'Password': 'Lösenord',
-  'Sign in with your Intus statistics account and Probe copies the visits of every tour you can see there. The password is used for this one sign-in and is not stored. Visits already here are left as they are, so it’s safe to run again.': 'Logga in med ditt konto för Intus-statistiken så kopierar Probe besöken för alla visningar du ser där. Lösenordet används bara för den här inloggningen och sparas inte. Besök som redan finns här lämnas orörda, så det går bra att köra igen.',
+  'Bring in earlier visits': 'Hämta in tidigare besök', 'From Viztus statistics': 'Från Viztus-statistiken', 'Bring in visits': 'Hämta besök', 'Viztus statistics address': 'Adress till Viztus-statistiken', 'Password': 'Lösenord',
+  'Sign in with your Viztus statistics account and Probe copies the visits of every tour you can see there. The password is used for this one sign-in and is not stored. Visits already here are left as they are, so it’s safe to run again.': 'Logga in med ditt konto för Viztus-statistiken så kopierar Probe besöken för alla visningar du ser där. Lösenordet används bara för den här inloggningen och sparas inte. Besök som redan finns här lämnas orörda, så det går bra att köra igen.',
   'Optional. With a domain, only the viewer on that site can send visits.': 'Valfritt. Med en domän kan bara visningen på den sajten skicka besök.',
   'Tour files address': 'Adress till visningens filer', 'Where the tours’ tour.json files are published. Gives titles, room names and floor plans.': 'Där visningarnas tour.json-filer är publicerade. Ger titlar, rumsnamn och planritningar.',
   'The tour files address must start with https://.': 'Adressen till visningens filer måste börja med https://.',
@@ -337,7 +337,7 @@ export const SV: Record<string, string> = {
   'Your data is now stored in the EU': 'Din data lagras nu i EU', 'Statistics and page snapshots are kept in data centres inside the EU.': 'Statistik och sidbilder ligger i datacenter inom EU.',
   'Plans per project': 'Planer per projekt', 'Accounts are free. Each project has its own plan: Free, Starter or Studio. Invite as many people as you like.': 'Konton är gratis. Varje projekt har en egen plan: Free, Starter eller Studio. Bjud in så många du vill.',
   'See the project’s plan →': 'Se projektets plan →', 'Statistics for virtual tours': 'Statistik för virtuella visningar',
-  'Visits, time per room and a heatmap on the floor plan for Intus tours.': 'Besök, tid per rum och värmekarta på planritningen för Intus-visningar.',
+  'Visits, time per room and a heatmap on the floor plan for Viztus tours.': 'Besök, tid per rum och värmekarta på planritningen för Viztus-visningar.',
   'Let your AI read the statistics': 'Låt din AI läsa statistiken', 'Create a read-only key in the project’s settings and connect Claude or another agent.': 'Skapa en läsnyckel i projektets inställningar och koppla Claude eller en annan agent.',
   'Create a key →': 'Skapa nyckel →',
   // Audits: accessibility, privacy and consent
@@ -480,18 +480,18 @@ export const SV: Record<string, string> = {
   // Misc
   'Sign in': 'Logga in', 'Sign up': 'Registrera dig', 'Close': 'Stäng', 'Cancel': 'Avbryt', 'Back': 'Tillbaka', 'Delete': 'Radera', 'Yes': 'Ja', 'No': 'Nej', 'Loading…': 'Laddar…',
   'Free for your first site · Made in Stockholm': 'Gratis för din första sajt · Gjord i Stockholm',
-  // Nassau services and Intus admin
+  // Nassau services and Viztus Studio
   'Switch service': 'Byt tjänst', 'Nassau services': 'Nassaus tjänster', 'Website and tour statistics': 'Statistik för webbplatser och visningar',
-  'Intus admin': 'Intus admin', 'Make and manage virtual tours': 'Skapa och hantera virtuella visningar', 'Choose a service': 'Välj tjänst',
-  'Where do you want to go?': 'Vart vill du gå?', 'Open Intus admin': 'Öppna Intus admin', 'Open Probe': 'Öppna Probe',
+  'Viztus Studio': 'Viztus Studio', 'Make and manage virtual tours': 'Skapa och hantera virtuella visningar', 'Choose a service': 'Välj tjänst',
+  'Where do you want to go?': 'Vart vill du gå?', 'Open Viztus Studio': 'Öppna Viztus Studio', 'Open Probe': 'Öppna Probe',
   'Make virtual tours from 360 video, manage rooms, texts and links.': 'Skapa virtuella visningar från 360-video och hantera rum, texter och länkar.',
   'Statistics for websites and tours: visitors, heatmaps, sessions and audits.': 'Statistik för webbplatser och visningar: besökare, värmekartor, sessioner och granskningar.',
   'Switch at any time with the': 'Byt när du vill med', 'menu at the top left.': 'menyn uppe till vänster.',
-  'New tour': 'Ny visning', '+ New tour': '+ Ny visning', 'Intus admin · all tours': 'Intus admin · alla visningar',
+  'New tour': 'Ny visning', '+ New tour': '+ Ny visning', 'Viztus Studio · all tours': 'Viztus Studio · alla visningar',
   'No tours yet': 'Inga visningar än', 'Make the first tour': 'Skapa den första visningen', 'Details': 'Detaljer', 'Open tour ↗': 'Öppna visningen ↗',
-  'A tour starts with a 360 video (or photos) walked through the home. Upload it, and Intus makes the walkable tour and its link.': 'En visning börjar med en 360-video (eller foton) där man går igenom bostaden. Ladda upp den, så gör Intus den gångbara visningen och dess länk.',
+  'A tour starts with a 360 video (or photos) walked through the home. Upload it, and Viztus makes the walkable tour and its link.': 'En visning börjar med en 360-video (eller foton) där man går igenom bostaden. Ladda upp den, så gör Viztus den gångbara visningen och dess länk.',
   'Link': 'Länk', 'Updated': 'Uppdaterad',   'Draft': 'Utkast', 'Queued': 'I kö', 'Processing': 'Bearbetas', 'Ready': 'Klar', 'Failed': 'Misslyckades', 'Done': 'Klar', 'Cancelled': 'Avbruten',
-  'Intus admin · step 1 of 3': 'Intus admin · steg 1 av 3', 'Describe the home': 'Beskriv bostaden', 'Upload video or photos': 'Ladda upp video eller foton', 'Process and publish': 'Bearbeta och publicera',
+  'Viztus Studio · step 1 of 3': 'Viztus Studio · steg 1 av 3', 'Describe the home': 'Beskriv bostaden', 'Upload video or photos': 'Ladda upp video eller foton', 'Process and publish': 'Bearbeta och publicera',
   'Title': 'Titel', "Shown large on the tour's start screen.": 'Visas stort på visningens startskärm.', 'Label above the title': 'Etikett ovanför titeln',
   "Usually the broker. Your company's label is filled in.": 'Oftast mäklaren. Ditt företags etikett fylls i.', 'Language of the tour': 'Visningens språk',
   'Link name': 'Länknamn', '(optional)': '(valfritt)', 'The tour opens at …?t=link-name. Small letters, digits and dashes.': 'Visningen öppnas på …?t=länknamn. Små bokstäver, siffror och bindestreck.',
@@ -516,14 +516,14 @@ export const SV: Record<string, string> = {
   'Texts on the start screen': 'Texter på startskärmen', 'Save texts': 'Spara texterna', 'Rooms and floor map': 'Rum och planritning',
   'Rooms are found automatically when the tour is processed. You name them afterwards.': 'Rummen hittas automatiskt när visningen bearbetas. Du namnger dem efteråt.',
   'No floor map in this tour yet.': 'Ingen planritning i den här visningen än.', 'unnamed': 'namnlöst', 'start': 'start',
-  'Naming rooms, start points and room shapes moves here from intus studio in the next step (web studio).': 'Att namnge rum, sätta startpunkter och rita rummen flyttar hit från intus studio i nästa steg (webbstudion).',
-  'Published files': 'Publicerade filer', 'Made with intus studio before Intus admin; upload the video here to process it again.': 'Gjord med intus studio före Intus admin; ladda upp videon här för att bearbeta den igen.',
+  'Naming rooms, start points and room shapes moves here from the desktop studio in the next step (web studio).': 'Att namnge rum, sätta startpunkter och rita rummen flyttar hit från skrivbordsstudion i nästa steg (webbstudion).',
+  'Published files': 'Publicerade filer', 'Made with the desktop studio before Viztus Studio; upload the video here to process it again.': 'Gjord med skrivbordsstudion före Viztus Studio; ladda upp videon här för att bearbeta den igen.',
   'Tour created. Upload the 360 video or photos next.': 'Visningen är skapad. Ladda upp 360-videon eller fotona härnäst.',   'Saved. The published tour shows the new texts now.': 'Sparat. Den publicerade visningen visar de nya texterna nu.',
   'Processing started. You can leave this page; the tour is published when it is done.': 'Bearbetningen har startat. Du kan lämna sidan; visningen publiceras när den är klar.',
   'Processing cancelled.': 'Bearbetningen är avbruten.', 'Upload the video or photos first.': 'Ladda upp video eller foton först.',
   'Wait until every file has finished uploading.': 'Vänta tills alla filer är uppladdade.', 'This tour is already being processed.': 'Visningen bearbetas redan.',
   'That Spirula version is not available to you.': 'Den Spirula-versionen är inte tillgänglig för dig.', 'Give the tour a title.': 'Ge visningen en titel.',
-  // Intus admin: step pictures, copying, finished splats
+  // Viztus Studio: step pictures, copying, finished splats
   'What is removed': 'Det som tas bort', 'Camera positions from above': 'Kamerapositioner ovanifrån', 'The splat from above': 'Splatten ovanifrån',
   'The uploaded splat from above': 'Den uppladdade splatten ovanifrån', 'Pictures from the last processing': 'Bilder från senaste bearbetningen',
   'Copy the tour': 'Kopiera visningen', 'Link name of the copy': 'Länknamn för kopian', 'Title of the copy': 'Titel på kopian', 'Copy tour': 'Kopiera visningen',
@@ -539,18 +539,18 @@ export const SV: Record<string, string> = {
   "Add scene_transform.json from the training run's folder if Spirula wrote one; without it the walked path may not line up with the splat.": 'Lägg till scene_transform.json från träningskörningens mapp om Spirula skrev en; utan den kanske vägen du gick inte hamnar rätt mot splatten.',
   'To process the video again instead, remove the .ply.': 'Ta bort .ply-filen om du vill bearbeta videon igen i stället.',
   'Tour not found.': 'Visningen hittades inte.',
-  'Earlier processing': 'Tidigare bearbetningar', 'admin · by Nassau': 'admin · av Nassau', 'Intus admin home': 'Intus admin startsida', 'Signed in': 'Inloggad',
-  // Admin: Intus
-  'Intus': 'Intus', 'Intus admin · Nassau': 'Intus admin · Nassau', 'Spirula versions': 'Spirula-versioner', 'Image': 'Avbild', 'GPU endpoint': 'GPU-endpoint',
-  'Jobs': 'Jobb', '+ Add a version': '+ Lägg till en version', 'Add version': 'Lägg till version', 'People with Intus': 'Personer med Intus', 'The latest 25 jobs': 'De senaste 25 jobben',
+  'Earlier processing': 'Tidigare bearbetningar', 'Studio · by Nassau': 'Studio · av Nassau', 'Viztus Studio home': 'Viztus Studio startsida', 'Signed in': 'Inloggad',
+  // Admin: Viztus
+  'Viztus': 'Viztus', 'Viztus Studio · Nassau': 'Viztus Studio · Nassau', 'Spirula versions': 'Spirula-versioner', 'Image': 'Avbild', 'GPU endpoint': 'GPU-endpoint',
+  'Jobs': 'Jobb', '+ Add a version': '+ Lägg till en version', 'Add version': 'Lägg till version', 'People with Viztus Studio': 'Personer med Viztus Studio', 'The latest 25 jobs': 'De senaste 25 jobben',
   'Nothing processed yet.': 'Inget bearbetat än.', 'Connected': 'Ansluten', 'Step': 'Steg', 'Worker': 'Arbetare', 'Started': 'Startad',
-  'Access to Intus admin': 'Tillgång till Intus admin', 'Has access': 'Har tillgång', 'No access': 'Ingen tillgång', 'Always on for the service owner': 'Alltid på för tjänsteägaren',
-  'Makes and manages virtual tours. Chooses between Intus admin and Probe after signing in.': 'Skapar och hanterar virtuella visningar. Väljer mellan Intus admin och Probe efter inloggning.',
+  'Access to Viztus Studio': 'Tillgång till Viztus Studio', 'Has access': 'Har tillgång', 'No access': 'Ingen tillgång', 'Always on for the service owner': 'Alltid på för tjänsteägaren',
+  'Makes and manages virtual tours. Chooses between Viztus Studio and Probe after signing in.': 'Skapar och hanterar virtuella visningar. Väljer mellan Viztus Studio och Probe efter inloggning.',
   'Company or broker firm': 'Företag eller mäklarfirma', "People in the same company see each other's tours.": 'Personer i samma företag ser varandras visningar.',   "Graphic profile on the tour's start screen": 'Grafisk profil på visningens startskärm', 'Brand colour': 'Varumärkesfärg', 'Logo address (https)': 'Logotypens adress (https)',
   'Stored for the coming branded start screen.': 'Sparas för den kommande startskärmen med egen profil.', 'Spirula versions this person may use': 'Spirula-versioner personen får använda',
-  'The default version only': 'Bara standardversionen', 'These versions:': 'De här versionerna:', 'Save Intus settings': 'Spara Intus-inställningarna', 'Intus settings saved.': 'Intus-inställningarna är sparade.',
+  'The default version only': 'Bara standardversionen', 'These versions:': 'De här versionerna:', 'Save Viztus settings': 'Spara Viztus-inställningarna', 'Viztus settings saved.': 'Viztus-inställningarna är sparade.',
   "Loading": "Laddar",
-  // Intus admin: room editor, viewing options, deleting a tour, the tour list
+  // Viztus Studio: room editor, viewing options, deleting a tour, the tour list
   "Search tours": "Sök visningar",
   "Sort by": "Sortera efter",
   "Last updated": "Senast uppdaterad",
@@ -622,7 +622,7 @@ const tr = (s: string) => SV[s] ?? s;
 
 /** Pattern rules for text with numbers, names and dates. Applied to the whole text, then to each " · " part. */
 export const RULES: [RegExp, (...m: string[]) => string][] = [
-  // Intus admin
+  // Viztus Studio
   [/^(\d+) rooms$/, (_, a) => `${a} rum`], [/^(\d+) storeys$/, (_, a) => `${a} våningar`],
   [/^(\d+) storeys?\. Visitors see them as a small map of the home and can click a room to go there\.$/, (_, a) => `${a} ${n(a, 'våning', 'våningar')}. Besökare ser dem som en liten karta över bostaden och kan klicka på ett rum för att gå dit.`],
   [/^Type “(.+)” to confirm\.$/, (_, a) => `Skriv ”${a}” för att bekräfta.`],

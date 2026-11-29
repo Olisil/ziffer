@@ -1,5 +1,5 @@
 ---
-// After signing in, people with Intus pick where to go: Intus admin or Probe.
+// After signing in, people with Viztus pick where to go: Viztus Studio or Probe.
 // The choice is remembered for the browser session, so the Probe logo keeps leading to Probe.
 import App from '../layouts/App.astro';
 import Logo from '../components/Logo.astro';
@@ -14,10 +14,10 @@ const u = await me(Astro);
 if (!u) return Astro.redirect(url('sign-in'));
 const intus = await hasIntus(u);
 const go = Astro.url.searchParams.get('go');
-if (!intus || go === 'probe' || go === 'intus') {
-  const where = intus && go === 'intus' ? 'intus' : 'probe';
+if (!intus || go === 'probe' || go === 'studio' || go === 'intus') {
+  const where = intus && go !== 'probe' ? 'intus' : 'probe';
   Astro.cookies.set(SVC_COOKIE, where, { path: '/', httpOnly: true, sameSite: 'lax', secure: Astro.url.protocol === 'https:' });
-  return Astro.redirect(where === 'intus' ? url('intus') : url(''));
+  return Astro.redirect(where === 'intus' ? url('studio') : url(''));
 }
 const first = (u.name || u.email || '').split(/[\s@]/)[0];
 ---
@@ -31,11 +31,11 @@ const first = (u.name || u.email || '').split(/[\s@]/)[0];
     <div class="z-eyebrow">Signed in{first ? ` as ${first}` : ''}</div>
     <h1 class="z-h1">Where do you want to go?</h1>
     <div class="z-start-grid">
-      <a class="z-start-card intus" href={url('start?go=intus')}>
+      <a class="z-start-card intus" href={url('start?go=studio')}>
         <span class="z-waffle-mark intus big" aria-hidden="true">I</span>
-        <b>Intus admin</b>
+        <b>Viztus Studio</b>
         <span class="muted">Make virtual tours from 360 video, manage rooms, texts and links.</span>
-        <span class="z-btn z-btn-primary">Open Intus admin</span>
+        <span class="z-btn z-btn-primary">Open Viztus Studio</span>
       </a>
       <a class="z-start-card probe" href={url('start?go=probe')}>
         <span class="z-waffle-mark probe big" aria-hidden="true">P</span>

@@ -1,6 +1,6 @@
-// The tour page in Intus admin: uploads in parts, live processing progress with pictures per step, copy link.
-const api = (op: string, q = '') => location.pathname.replace(/\/intus\/o\/[^/]+\/?$/, '/intus/api/') + op + (q ? `?${q}` : '');
-const tourId = () => decodeURIComponent(location.pathname.match(/\/intus\/o\/([^/]+)/)?.[1] || '');
+// The tour page in Viztus Studio: uploads in parts, live processing progress with pictures per step, copy link.
+const api = (op: string, q = '') => location.pathname.replace(/\/studio\/o\/[^/]+\/?$/, '/studio/api/') + op + (q ? `?${q}` : '');
+const tourId = () => decodeURIComponent(location.pathname.match(/\/studio\/o\/([^/]+)/)?.[1] || '');
 
 async function call(op: string, body?: unknown, method = 'POST') {
   const r = await fetch(api(op), { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });

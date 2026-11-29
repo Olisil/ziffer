@@ -35,28 +35,28 @@ if (Astro.request.method === 'POST') {
     switch (String(f.get('action'))) {
       case 'texts':
         await updateTour(user, tid, { title: String(f.get('title') || ''), subtitle: String(f.get('subtitle') || ''), eyebrow: String(f.get('eyebrow') || ''), lang: String(f.get('lang') || 'sv') });
-        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=${t.published ? 'textsLive' : 'texts'}`, 303);
+        return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${t.published ? 'textsLive' : 'texts'}`, 303);
       case 'process': {
         const s = cleanSettings(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
         for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth', 'collision', 'freshRooms'] as const) s[k] = f.get(k) === 'on';
         s.eyeHeight = (t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS).eyeHeight; // set under "Viewing and availability"
         await startJob(user, tid, String(f.get('version') || ''), s);
-        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=process#processing`, 303);
+        return Astro.redirect(`${url(`studio/o/${tid}`)}?done=process#processing`, 303);
       }
       case 'cancel':
         await cancelJob(user, String(f.get('job') || ''));
-        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=cancel#processing`, 303);
+        return Astro.redirect(`${url(`studio/o/${tid}`)}?done=cancel#processing`, 303);
       case 'viewing':
         await updateViewing(user, tid, { eyeHeight: String(f.get('eyeHeight') || ''), expires: String(f.get('expires') || ''), spawn: String(f.get('spawn') || '') });
-        return Astro.redirect(`${url(`intus/o/${tid}`)}?done=${t.published ? 'viewingLive' : 'viewing'}#viewing`, 303);
+        return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${t.published ? 'viewingLive' : 'viewing'}#viewing`, 303);
       case 'delete': {
         if (String(f.get('confirm') || '').trim() !== tid) throw new Error(`Type “${tid}” to confirm.`);
         const d = await deleteTour(user, tid);
-        return Astro.redirect(`${url('intus')}?deleted=${encodeURIComponent(d.title)}`, 303);
+        return Astro.redirect(`${url('studio')}?deleted=${encodeURIComponent(d.title)}`, 303);
       }
       case 'clone': {
         const c = await cloneTour(user, tid, { name: String(f.get('name') || ''), title: String(f.get('title') || '') });
-        return Astro.redirect(`${url(`intus/o/${c.id}`)}?copied=${encodeURIComponent(tid)}${c.renamed ? '&renamed=1' : ''}`, 303);
+        return Astro.redirect(`${url(`studio/o/${c.id}`)}?copied=${encodeURIComponent(tid)}${c.renamed ? '&renamed=1' : ''}`, 303);
       }
     }
   } catch (e: any) { error = e.message; }
@@ -81,7 +81,7 @@ const size = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 
 const tone: Record<string, string> = { ready: 'pro', failed: 'bad', processing: 'live', queued: 'live', draft: '' };
 const step = !uploads.some((u) => u.status === 'done') ? 2 : t.published ? 4 : 3;
 const previews = job ? await listPreviews(job.id).catch(() => []) : [];
-const previewUrl = (jobId: string, p: { step: string; t: number }) => `${url('intus/api/preview')}?job=${encodeURIComponent(jobId)}&step=${p.step}&t=${p.t}`;
+const previewUrl = (jobId: string, p: { step: string; t: number }) => `${url('studio/api/preview')}?job=${encodeURIComponent(jobId)}&step=${p.step}&t=${p.t}`;
 const splatUpload = uploads.find((u) => u.status === 'done' && isSplatFile(u.name));
 const hasCameras = uploads.some((u) => u.status === 'done' && (u.name === 'images.bin' || u.name === 'images.txt'));
 const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scene_transform.json');
@@ -91,7 +91,7 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
     {expired ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}
     {t.published ? <a class="z-btn z-btn-primary" href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
   </div>
-  <a class="z-back" href={url('intus')}>← All tours</a>
+  <a class="z-back" href={url('studio')}>← All tours</a>
   {notice && <p class="z-flash" role="status">{notice}</p>}
   {error && <p class="z-flash bad" role="alert">{error}</p>}
   {nomap && <p class="z-flash bad" role="alert">This tour has no floor map yet. Process it again to get rooms and a floor map; its link stays the same.</p>}
@@ -241,7 +241,7 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
           <>
             <p class="muted z-card-sub">{rooms.length === 1 ? '1 room' : `${rooms.length} rooms`} · {storeys === 1 ? '1 storey' : `${storeys} storeys`}. Visitors see them as a small map of the home and can click a room to go there.</p>
             {rooms.length > 0 && <ul class="z-intus-rooms">{rooms.map((r) => <li class:list={[{ hid: r.hidden }]}>{r.name || <span class="muted">unnamed</span>}{r.name && r.name === startRoom ? <span class="z-chip pro">start</span> : null}</li>)}</ul>}
-            <div><a class="z-btn z-btn-secondary" href={url(`intus/o/${t.id}/rooms`)}>Edit rooms and floor map</a></div>
+            <div><a class="z-btn z-btn-secondary" href={url(`studio/o/${t.id}/rooms`)}>Edit rooms and floor map</a></div>
             <small class="muted z-intus-soon">Name the rooms, fix their shapes, and set where visitors start and which way they look.</small>
           </>
         ) : <p class="muted">No floor map in this tour yet. Process it again to get rooms and a floor map; its link stays the same.</p>}
@@ -282,7 +282,7 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
         <section class="z-card">
           <div class="z-card-head"><span class="z-card-title">Published files</span></div>
           <ul class="z-intus-files">{files.map((f) => <li><span class="grow z-mono-sm">{f.name}</span><span class="muted">{size(f.size)}</span></li>)}</ul>
-          {t.imported ? <p class="muted z-intus-soon">Made with intus studio before Intus admin; upload the video here to process it again.</p> : null}
+          {t.imported ? <p class="muted z-intus-soon">Made with the desktop studio before Viztus Studio; upload the video here to process it again.</p> : null}
         </section>
       ) : null}
 

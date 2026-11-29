@@ -1,5 +1,5 @@
 ---
-// Intus admin home: every tour this person can see, as tiles or as a sortable list.
+// Viztus Studio home: every tour this person can see, as tiles or as a sortable list.
 import IntusShell from '../../components/IntusShell.astro';
 import { url } from '../../lib/server';
 import { failStaleJobs, importFromStore, isExpired, listTours, requireIntus, STATUS_LABEL, tourLink, toursBucket } from '../../lib/intus';
@@ -34,16 +34,16 @@ const COLS: [string, string, string?][] = [
   ...(owner ? [['owner', 'Owner', 'wide'] as [string, string, string]] : []), ...(anyCompany ? [['company', 'Company', 'wide'] as [string, string, string]] : []),
 ];
 ---
-<IntusShell user={user} title="Tours" tab="tours" eyebrow={owner ? 'Intus admin · all tours' : 'Intus admin'}>
-  <a slot="actions" class="z-btn z-btn-primary" href={url('intus/new')}>+ New tour</a>
+<IntusShell user={user} title="Tours" tab="tours" eyebrow={owner ? 'Viztus Studio · all tours' : 'Viztus Studio'}>
+  <a slot="actions" class="z-btn z-btn-primary" href={url('studio/new')}>+ New tour</a>
   {deleted && <p class="z-flash" role="status">The tour <b data-no-i18n>{deleted}</b> is deleted.</p>}
   {imported > 0 && <p class="z-flash" role="status">{imported === 1 ? '1 tour' : `${imported} tours`} found in the tour store and added to the list.</p>}
   {!toursBucket() && <p class="z-flash bad" role="alert">The tour store is not connected to this deployment (TOURS). Tours can be listed, but not published or edited.</p>}
   {tours.length === 0 ? (
     <section class="z-card z-intus-empty">
       <b>No tours yet</b>
-      <p class="muted">A tour starts with a 360 video (or photos) walked through the home. Upload it, and Intus makes the walkable tour and its link.</p>
-      <a class="z-btn z-btn-primary" href={url('intus/new')}>Make the first tour</a>
+      <p class="muted">A tour starts with a 360 video (or photos) walked through the home. Upload it, and Viztus makes the walkable tour and its link.</p>
+      <a class="z-btn z-btn-primary" href={url('studio/new')}>Make the first tour</a>
     </section>
   ) : (
     <div class="z-intus-list" data-tours data-view="tiles">
@@ -72,7 +72,7 @@ const COLS: [string, string, string?][] = [
       <div class="z-ov-grid" data-tiles>
         {rows.map(({ t, ended, data }) => (
           <article class="z-ov-card z-intus-card" data-item {...data}>
-            <a class="z-ov-cover" href={url(`intus/o/${t.id}`)} aria-label={`Open ${t.title}`}></a>
+            <a class="z-ov-cover" href={url(`studio/o/${t.id}`)} aria-label={`Open ${t.title}`}></a>
             <header class="z-ov-head">
               <span class="z-ov-mono tour">{t.title.trim().charAt(0).toUpperCase()}</span>
               <span class="z-ov-name"><b>{t.title}</b><span class="muted">{t.subtitle || t.id}</span></span>
@@ -85,8 +85,8 @@ const COLS: [string, string, string?][] = [
               {owner ? <div><dt>Owner</dt><dd>{t.owner_name ?? '—'}</dd></div> : t.company ? <div><dt>Company</dt><dd>{t.company}</dd></div> : null}
             </dl>
             <footer class="z-ov-links">
-              <a href={url(`intus/o/${t.id}`)}>Details</a>
-              {t.published ? <a href={url(`intus/o/${t.id}/rooms`)}>Rooms</a> : null}
+              <a href={url(`studio/o/${t.id}`)}>Details</a>
+              {t.published ? <a href={url(`studio/o/${t.id}/rooms`)}>Rooms</a> : null}
               {t.published ? <a href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
             </footer>
           </article>
@@ -103,8 +103,8 @@ const COLS: [string, string, string?][] = [
           </thead>
           <tbody>
             {rows.map(({ t, ended, data }) => (
-              <tr data-item data-href={url(`intus/o/${t.id}`)} {...data}>
-                <td><a href={url(`intus/o/${t.id}`)}><b>{t.title}</b>{t.subtitle ? <small class="muted">{t.subtitle}</small> : null}</a></td>
+              <tr data-item data-href={url(`studio/o/${t.id}`)} {...data}>
+                <td><a href={url(`studio/o/${t.id}`)}><b>{t.title}</b>{t.subtitle ? <small class="muted">{t.subtitle}</small> : null}</a></td>
                 <td>{ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}</td>
                 <td class="z-col-wide z-mono-sm" data-no-i18n>{t.id}</td>
                 <td class="nowrap">{day(t.created)}</td>
@@ -114,8 +114,8 @@ const COLS: [string, string, string?][] = [
                 {anyCompany && <td class="z-col-wide" data-no-i18n>{t.company ?? '—'}</td>}
                 <td class="z-intus-rowlinks">
                   {t.published ? <a class="z-link" href={tourLink(t.id)} target="_blank" rel="noopener">Open ↗</a> : null}
-                  <a class="z-link z-col-wide" href={url(`intus/o/${t.id}`)}>Details</a>
-                  <a class="z-link danger" href={`${url(`intus/o/${t.id}`)}#delete`}>Delete</a>
+                  <a class="z-link z-col-wide" href={url(`studio/o/${t.id}`)}>Details</a>
+                  <a class="z-link danger" href={`${url(`studio/o/${t.id}`)}#delete`}>Delete</a>
                 </td>
               </tr>
             ))}

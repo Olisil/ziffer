@@ -1,4 +1,4 @@
-// The room editor in Intus admin (what intus studio's "Rooms" did): name the rooms, fix their shapes on the plan
+// The room editor in Viztus Studio (what intus studio's "Rooms" did): name the rooms, fix their shapes on the plan
 // of each storey, set where visitors start in each room and which room the tour opens in. Saving writes the
 // published tour's tour.json, so it is live right away.
 //

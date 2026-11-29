@@ -1,4 +1,4 @@
-// Copied from the Intus viewer (Olisil/intus public/map.js) so the room editor draws the house exactly as visitors see it.
+// Copied from the Viztus viewer (Olisil/intus public/map.js) so the room editor draws the house exactly as visitors see it.
 // Keep the two in step.
 // intus floor map: a small 3D wireframe of the house drawn on a 2D canvas.
 // Rooms are unions of rectangles in the plan frame (see rooms.py):

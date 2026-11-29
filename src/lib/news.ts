@@ -19,7 +19,7 @@ export const RELEASES: Release[] = [
       { title: 'Your data is now stored in the EU', text: 'Statistics and page snapshots are kept in data centres inside the EU.' },
       { title: 'Plans per project', text: 'Accounts are free. Each project has its own plan: Free, Starter or Studio. Invite as many people as you like.',
         link: { label: 'See the project’s plan', path: (p) => `p/${p}/settings#plan` }, needs: 'edit' },
-      { title: 'Statistics for virtual tours', text: 'Visits, time per room and a heatmap on the floor plan for Intus tours.' },
+      { title: 'Statistics for virtual tours', text: 'Visits, time per room and a heatmap on the floor plan for Viztus tours.' },
       { title: 'Let your AI read the statistics', text: 'Create a read-only key in the project’s settings and connect Claude or another agent.',
         link: { label: 'Create a key', path: (p) => `p/${p}/settings#agents` }, needs: 'agents' },
     ],

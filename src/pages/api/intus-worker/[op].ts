@@ -1,4 +1,4 @@
-// The GPU workers' side of Intus processing. Every call carries `Authorization: Bearer <INTUS_WORKER_KEY>`;
+// The GPU workers' side of Viztus processing. Every call carries `Authorization: Bearer <INTUS_WORKER_KEY>`;
 // a worker names itself (worker=…) when it claims a job and must use the same name for everything after.
 //
 //   POST claim            { worker, versions: [...], job? }      → the job, or 204 when there is none

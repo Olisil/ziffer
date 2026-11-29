@@ -1,5 +1,5 @@
 ---
-// Service owner: Spirula versions, who has Intus, and the processing queue.
+// Service owner: Spirula versions, who has Viztus, and the processing queue.
 import AdminShell from '../../components/AdminShell.astro';
 import { requireOwner } from '../../lib/admin';
 import { fmt } from '../../lib/page';
@@ -35,11 +35,11 @@ const setup = [
 ] as const;
 const statusLabel: Record<string, string> = { queued: 'Queued', running: 'Processing', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' };
 ---
-<AdminShell user={user} title="Intus" tab="intus" eyebrow="Intus admin · Nassau">
+<AdminShell user={user} title="Viztus" tab="intus" eyebrow="Viztus Studio · Nassau">
   {notice && <p class="z-flash" role="status">{notice}</p>}
   {error && <p class="z-flash bad" role="alert">{error}</p>}
   <section class="z-admin-kpis">
-    {setup.map(([label, ok]) => <div class="z-akpi"><span>{label}</span><b>{ok ? 'Connected' : 'Missing'}</b><small>{ok ? '✓' : 'See the README, Intus section'}</small></div>)}
+    {setup.map(([label, ok]) => <div class="z-akpi"><span>{label}</span><b>{ok ? 'Connected' : 'Missing'}</b><small>{ok ? '✓' : 'See the README, Viztus section'}</small></div>)}
   </section>
 
   <section class="z-card">
@@ -94,7 +94,7 @@ const statusLabel: Record<string, string> = { queued: 'Queued', running: 'Proces
         <div class="z-table-wrap"><table class="z-table">
           <thead><tr><th>Tour</th><th>Version</th><th>Status</th><th>Step</th><th>Worker</th><th>Started</th></tr></thead>
           <tbody>{jobs.map((j) => (
-            <tr><td><a href={url(`intus/o/${j.tour_id}`)}><b>{j.title || j.tour_id}</b></a></td><td>{j.version_id}</td>
+            <tr><td><a href={url(`studio/o/${j.tour_id}`)}><b>{j.title || j.tour_id}</b></a></td><td>{j.version_id}</td>
               <td><span class:list={['z-chip', { pro: j.status === 'done', bad: j.status === 'failed' }]}>{statusLabel[j.status]}</span></td>
               <td>{j.step ?? '—'} {j.status === 'running' ? `· ${Math.round(j.progress * 100)}%` : ''}</td><td class="z-mono-sm">{j.worker ?? '—'}</td><td>{fmt.date(j.started ?? j.created)}</td></tr>
           ))}</tbody>
@@ -102,7 +102,7 @@ const statusLabel: Record<string, string> = { queued: 'Queued', running: 'Proces
       )}
     </div>
     <div class="z-card">
-      <div class="z-card-head"><span class="z-card-title">People with Intus</span></div>
+      <div class="z-card-head"><span class="z-card-title">People with Viztus Studio</span></div>
       {people.length === 0 ? <p class="muted">Only you so far. Give access under <a href={url('admin/users')}>People &amp; plans</a>.</p> : (
         <ul class="z-activity">{people.map((p) => <li><a class="grow" href={url(`admin/users/${p.user_id}#intus`)}>{p.who}</a><span class="muted">{p.company ?? ''} · {p.tours} tours</span></li>)}</ul>
       )}

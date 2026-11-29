@@ -14,6 +14,8 @@ if (!account) stop('The repository secret CLOUDFLARE_ACCOUNT_ID is missing or em
 if (!/^[0-9a-f]{32}$/i.test(account.trim())) stop('CLOUDFLARE_ACCOUNT_ID should be the 32-character account ID from the Cloudflare dashboard (letters a-f and digits), not a name or an email.');
 
 const DIRECT_HOST = 'cloud.viztus.com';
+const STUDIO_HOST = 'studio.viztus.com'; // a short way in: sends people to Viztus Studio on the public address
+const VIEWER_ORIGINS = ['https://viztus.com', 'https://www.viztus.com']; // where the tour viewer is served (see the viewer job in the workflow)
 const NAME = { worker: 'probe-app', db: 'probe-eu', bucket: 'probe-files-eu', kv: 'probe-app-session', tours: 'intus-tours', uploads: 'intus-uploads-eu' };
 const api = async (method, path, body, headers = {}) => {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
@@ -68,6 +70,23 @@ r = await api('GET', `/r2/buckets/${NAME.tours}`);
 const haveTours = r.ok;
 if (!haveTours) console.log(`::notice title=Cloudflare setup::The tour store ${NAME.tours} was not found; Intus admin runs without it until it exists.`);
 
+// The viewer's browser reads tour files straight from the tour store, so the store must allow the viewer's address.
+// Rules that are already there (older viewer addresses) are kept.
+if (haveTours) {
+  const c = await api('GET', `/r2/buckets/${NAME.tours}/cors`);
+  console.log(`Tour store CORS now (HTTP ${c.status}): ${JSON.stringify(c.result ?? c.errors ?? '').slice(0, 900)}`);
+  const rules = c.ok && Array.isArray(c.result?.rules) ? c.result.rules : c.status === 404 ? [] : null;
+  if (!rules) console.log(`::warning title=Cloudflare setup::Could not read the tour store's CORS rules (HTTP ${c.status}); the viewer on viztus.com may be refused.`);
+  else {
+    const gets = rules.filter((x) => (x.allowed?.methods ?? []).includes('GET')).flatMap((x) => x.allowed?.origins ?? []);
+    const missing = gets.includes('*') ? [] : VIEWER_ORIGINS.filter((o) => !gets.includes(o));
+    if (missing.length) {
+      const p = await api('PUT', `/r2/buckets/${NAME.tours}/cors`, { rules: [...rules, { id: 'viztus-viewer', allowed: { origins: VIEWER_ORIGINS, methods: ['GET', 'HEAD'], headers: ['*'] }, maxAgeSeconds: 86400 }] });
+      console.log(p.ok ? `::notice title=Cloudflare setup::The tour store now allows ${missing.join(' and ')}.` : `::warning title=Cloudflare setup::Could not let the tour store allow ${missing.join(' and ')} (HTTP ${p.status}): ${JSON.stringify(p.errors ?? '').slice(0, 300)}`);
+    }
+  }
+}
+
 // Session store
 r = await api('GET', '/storage/kv/namespaces?per_page=100');
 if (!r.ok) fail('Listing key-value stores', r);
@@ -87,7 +106,7 @@ writeFileSync('wrangler.jsonc', JSON.stringify({
   // The app's own address at Cloudflare for large files (Intus uploads and the GPU workers). The public address,
   // probe.nassau.se, passes through Webflow, where bandwidth is counted. Cloudflare makes the DNS record and the
   // certificate itself; the token needs Zone > Workers Routes > Edit for viztus.com.
-  routes: [{ pattern: DIRECT_HOST, custom_domain: true }],
+  routes: [{ pattern: DIRECT_HOST, custom_domain: true }, { pattern: STUDIO_HOST, custom_domain: true }],
   keep_vars: true, // secrets and variables are set in the Cloudflare dashboard and must survive deploys
   d1_databases: [{ binding: 'DB', database_name: NAME.db, database_id: db.uuid, migrations_dir: 'migrations' }],
   kv_namespaces: [{ binding: 'SESSION', id: kv.id }],

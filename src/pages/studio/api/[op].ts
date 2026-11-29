@@ -1,4 +1,4 @@
-// Intus admin's own calls from the browser (signed in, same origin).
+// Viztus Studio's own calls from the browser (signed in, same origin).
 //   POST upload-start    { tour, name, size, type }  → { id, partSize, parts }
 //   PUT  upload-part     ?id&n   (body = the part)    → { n, etag }   (local development; otherwise parts go to api/intus-upload)
 //   POST upload-ticket   { id }                       → { direct } a fresh ticket for an upload that is still going
@@ -17,7 +17,7 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 
 export const ALL: APIRoute = async (ctx) => {
   const u = await me(ctx);
-  if (!u || !(await hasIntus(u))) return json({ error: 'No access to Intus.' }, 403);
+  if (!u || !(await hasIntus(u))) return json({ error: 'No access to Viztus Studio.' }, 403);
   const op = String(ctx.params.op || ''), m = ctx.request.method, sp = ctx.url.searchParams;
   try {
     if (op === 'upload-start' && m === 'POST') {

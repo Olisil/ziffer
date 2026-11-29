@@ -1,5 +1,5 @@
 ---
-// Page frame for Intus admin: the same header pattern and design system as Probe, with Intus' own views.
+// Page frame for Viztus Studio: the same header pattern and design system as Probe, with Viztus' own views.
 import App from '../layouts/App.astro';
 import Waffle from './Waffle.astro';
 import Icon from './Icon.astro';
@@ -9,13 +9,13 @@ import { isServiceOwner, type User } from '../lib/users';
 import { isDevUser } from '../lib/page';
 interface Props { user: User; title: string; tab?: 'tours' | 'new'; eyebrow?: string }
 const { user, title, tab, eyebrow } = Astro.props;
-const tabs = [['tours', 'Tours', 'intus'], ['new', 'New tour', 'intus/new']] as const;
+const tabs = [['tours', 'Tours', 'studio'], ['new', 'New tour', 'studio/new']] as const;
 ---
-<App title={`${title} · Intus`}>
+<App title={`${title} · Viztus Studio`}>
   <header class="z-app-header z-intus-header">
     <Waffle current="intus" />
-    <a class="z-logo z-intus-logo" href={url('intus')} aria-label="Intus admin home">
-      <span class="z-intus-word">Intus</span><span class="z-intus-tag">admin · by Nassau</span>
+    <a class="z-logo z-intus-logo" href={url('studio')} aria-label="Viztus Studio home">
+      <span class="z-intus-word">Viztus</span><span class="z-intus-tag">Studio · by Nassau</span>
     </a>
     <nav class="z-tabs" aria-label="Views">
       {tabs.map(([k, label, p]) => (
@@ -23,7 +23,7 @@ const tabs = [['tours', 'Tours', 'intus'], ['new', 'New tour', 'intus/new']] as 
       ))}
     </nav>
     <div class="z-spacer"></div>
-    {isServiceOwner(user) && <a class="z-chip z-admin-link" href={url('admin/intus')}>Admin</a>}
+    {isServiceOwner(user) && <a class="z-chip z-admin-link" href={url('admin/viztus')}>Admin</a>}
     <button class="z-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark mode">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5" /><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" /></svg>
     </button>

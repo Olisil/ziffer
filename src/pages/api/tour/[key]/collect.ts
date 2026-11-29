@@ -1,4 +1,4 @@
-// Visits from the Intus tour viewer. The viewer's page names this address in
+// Visits from the Viztus tour viewer. The viewer's page names this address in
 // <meta name="intus-stats" content="…/app/api/tour/<site key>"> and posts to …/collect every 15 s and on leaving.
 import type { APIRoute } from 'astro';
 import { admitSession } from '../../../../lib/plans';

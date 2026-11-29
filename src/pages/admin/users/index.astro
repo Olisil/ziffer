@@ -85,7 +85,7 @@ const plans: Plan[] = ['pro_free', 'pro', 'basic'];
       <thead><tr><th>Person</th><th>Plan</th><th class="num">Projects</th><th class="num">Owns</th><th>Joined</th><th>Last seen</th></tr></thead>
       <tbody>{people.map((p) => (
         <tr>
-          <td><a class="z-person" href={url(`admin/users/${p.id}`)}>{p.image_url ? <img src={p.image_url} alt="" width="28" height="28" /> : <span class="z-avatar-s">{initials(p.name || p.email)}</span>}<span><b>{p.name || p.email}</b><small class="muted">{p.email}</small></span></a>{(p.intus || p.plan === 'owner') ? <a class="z-chip z-intus-chip" href={url(`admin/users/${p.id}#intus`)} title="Has Intus">Intus</a> : null}</td>
+          <td><a class="z-person" href={url(`admin/users/${p.id}`)}>{p.image_url ? <img src={p.image_url} alt="" width="28" height="28" /> : <span class="z-avatar-s">{initials(p.name || p.email)}</span>}<span><b>{p.name || p.email}</b><small class="muted">{p.email}</small></span></a>{(p.intus || p.plan === 'owner') ? <a class="z-chip z-intus-chip" href={url(`admin/users/${p.id}#intus`)} title="Has Viztus">Viztus</a> : null}</td>
           <td>{p.plan === 'owner' ? <span class="z-chip owner">Owner</span> : (
             <form method="post"><input type="hidden" name="action" value="plan" /><input type="hidden" name="user" value={p.id} />
               <select class="z-select z-select-s" name="plan" onchange="this.form.submit()" aria-label={`Plan for ${p.email}`}>{plans.map((x) => <option value={x} selected={p.plan === x}>{PLAN_LABEL[x]}</option>)}</select></form>

@@ -97,7 +97,7 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
         {tourLast?.last
           ? <p class="z-claim ok"><span class="z-st pass"></span>Receiving visits. The latest arrived {fmt.date(tourLast.last)} {fmt.time(tourLast.last)}; {fmt.int(tourLast.n)} are stored.</p>
           : <p class="z-claim"><span class="z-st warn"></span>No visits have arrived yet.</p>}
-        <p class="muted" style="margin:0;font-size:13px">The Intus viewer sends each visit to the address in this line. Put it in the head of the viewer page; several addresses can be listed with a space between them.</p>
+        <p class="muted" style="margin:0;font-size:13px">The Viztus viewer sends each visit to the address in this line. Put it in the head of the viewer page; several addresses can be listed with a space between them.</p>
         <pre class="z-code" data-no-i18n><code>{tourMeta}</code></pre>
         <p class="muted" style="margin:0;font-size:13px">The key isn’t a secret: it only lets the viewer add visits, never read them. Set a domain below and only the viewer on that site can send.</p>
       </section>
@@ -105,10 +105,10 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
 
     {env.kind === 'tour' && canEdit && (
       <section class="z-card" data-tour-import data-endpoint={url(`e/${env.id}/tour-import`)}>
-        <div class="z-card-head"><span class="z-card-title">Bring in earlier visits</span><span class="z-card-hint">From Intus statistics</span></div>
-        <p class="muted" style="margin:0;font-size:13px">Sign in with your Intus statistics account and Probe copies the visits of every tour you can see there. The password is used for this one sign-in and is not stored. Visits already here are left as they are, so it’s safe to run again.</p>
+        <div class="z-card-head"><span class="z-card-title">Bring in earlier visits</span><span class="z-card-hint">From Viztus statistics</span></div>
+        <p class="muted" style="margin:0;font-size:13px">Sign in with your Viztus statistics account and Probe copies the visits of every tour you can see there. The password is used for this one sign-in and is not stored. Visits already here are left as they are, so it’s safe to run again.</p>
         <form class="z-form" data-tour-import-form style="margin-top:6px">
-          <label class="z-field">Intus statistics address<input class="z-input" name="base" type="url" required placeholder="https://…workers.dev" data-no-i18n /></label>
+          <label class="z-field">Viztus statistics address<input class="z-input" name="base" type="url" required placeholder="https://…workers.dev" data-no-i18n /></label>
           <label class="z-field">Email<input class="z-input" name="email" type="email" required autocomplete="username" /></label>
           <label class="z-field">Password<input class="z-input" name="password" type="password" required autocomplete="off" /></label>
           <div><button class="z-btn z-btn-primary" type="submit">Bring in visits</button></div>
@@ -164,7 +164,7 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
   </main>
 </App>
 <script>
-  // History import: sign in to Intus statistics through Probe, then copy the visits page by page.
+  // History import: sign in to Viztus statistics through Probe, then copy the visits page by page.
   const card = document.querySelector<HTMLElement>('[data-tour-import]');
   const form = card?.querySelector<HTMLFormElement>('[data-tour-import-form]');
   const status = card?.querySelector<HTMLElement>('[data-tour-import-status]');

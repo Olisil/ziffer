@@ -1,12 +1,12 @@
 ---
-// The service switcher at the far left of the header ("waffle"): Probe and Intus admin.
+// The service switcher at the far left of the header ("waffle"): Probe and Viztus Studio.
 // Only drawn for people who have more than one service.
 import { url } from '../lib/server';
 interface Props { current: 'probe' | 'intus' }
 const { current } = Astro.props;
 const services = [
   { key: 'probe', name: 'Probe', text: 'Website and tour statistics', href: url('start?go=probe') },
-  { key: 'intus', name: 'Intus admin', text: 'Make and manage virtual tours', href: url('start?go=intus') },
+  { key: 'intus', name: 'Viztus Studio', text: 'Make and manage virtual tours', href: url('start?go=studio') },
 ];
 ---
 <details class="z-waffle">

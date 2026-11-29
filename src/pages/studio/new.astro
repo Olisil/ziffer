@@ -12,10 +12,10 @@ const v = { title: '', subtitle: '', eyebrow: brand.eyebrow ?? '', lang: 'sv', n
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   for (const k of Object.keys(v) as (keyof typeof v)[]) v[k] = String(f.get(k) || '');
-  try { return Astro.redirect(url(`intus/o/${await createTour(user, v)}?new=1`)); } catch (e: any) { error = e.message; }
+  try { return Astro.redirect(url(`studio/o/${await createTour(user, v)}?new=1`)); } catch (e: any) { error = e.message; }
 }
 ---
-<IntusShell user={user} title="New tour" tab="new" eyebrow="Intus admin · step 1 of 3">
+<IntusShell user={user} title="New tour" tab="new" eyebrow="Viztus Studio · step 1 of 3">
   <ol class="z-intus-steps" aria-label="Steps">
     <li aria-current="step"><b>1</b> Describe the home</li><li><b>2</b> Upload video or photos</li><li><b>3</b> Process and publish</li>
   </ol>

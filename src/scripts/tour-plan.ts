@@ -1,5 +1,5 @@
 // Floor plan for a virtual tour: where visitors walked and looked, their routes, and one visit replayed.
-// Ported from the Intus statistics page; colours follow Probe's light and dark themes.
+// Ported from the Viztus statistics page; colours follow Probe's light and dark themes.
 type Room = { id: string; name: string; level: number; rects: number[][]; kind?: string; loops?: number[][][] };
 type Level = { y: number; height?: number; image?: string; bounds?: number[] };
 type Visit = { sid: string; dur: number; path: [number, number, number, number][] };

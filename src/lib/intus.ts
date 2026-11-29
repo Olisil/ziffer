@@ -1,4 +1,4 @@
-// Intus admin: access, Spirula versions, tours, uploaded material and processing jobs.
+// Viztus Studio: access, Spirula versions, tours, uploaded material and processing jobs.
 //
 // Storage:
 //   TOURS          the public tour store (R2 bucket intus-tours) — <tour>/tour.json, tour.sog, collision.glb …
@@ -11,9 +11,9 @@ import { isServiceOwner, type User } from './users';
 const E = env as any;
 export const toursBucket = (): R2Bucket | null => E.TOURS ?? null;
 export const uploadsBucket = (): R2Bucket | null => E.INTUS_UPLOADS ?? null;
-/** The public Intus viewer; a tour opens at <app>?t=<id>. */
-export const appUrl = () => String(E.INTUS_APP_URL || 'https://nassauweb.webflow.io/intus').replace(/\/+$/, '');
-export const tourLink = (id: string) => `${appUrl()}?t=${encodeURIComponent(id)}`;
+/** The public Viztus viewer; a tour opens at <app>?t=<id>. */
+export const appUrl = () => String(E.VIZTUS_APP_URL || 'https://viztus.com').replace(/\/+$/, '');
+export const tourLink = (id: string) => `${appUrl()}/?t=${encodeURIComponent(id)}`;
 /**
  * This deployment's own address at Cloudflare (cloud.viztus.com). Large files (the GPU workers' downloads and uploads, and the videos
  * people upload) go here and not to the public address, which passes through Webflow and counts against the
@@ -41,7 +41,7 @@ export async function accessRow(userId: string) {
   return one<IntusAccess>('SELECT * FROM intus_access WHERE user_id = ?', userId);
 }
 
-/** Whether this person may use Intus admin. The service owner always may. */
+/** Whether this person may use Viztus Studio. The service owner always may. */
 export async function hasIntus(u: User | null): Promise<boolean> {
   if (!u) return false;
   if (isServiceOwner(u)) return true;
@@ -50,7 +50,7 @@ export async function hasIntus(u: User | null): Promise<boolean> {
 }
 
 export async function setAccess(admin: User, userId: string, f: { enabled: boolean; country?: string; company?: string; brand?: Brand; versions?: string[] | null }) {
-  if (!isServiceOwner(admin)) throw new Error('Only the service owner can change Intus access.');
+  if (!isServiceOwner(admin)) throw new Error('Only the service owner can change Viztus access.');
   const now = Date.now();
   const country = (f.country || '').trim().toUpperCase().slice(0, 2) || null;
   const company = (f.company || '').trim().slice(0, 120) || null;
@@ -284,7 +284,7 @@ export async function updateViewing(u: User, tourId: string, f: { eyeHeight: str
   }
 }
 
-/** Puts what Intus admin decides (the last day) back into a tour.json that processing has just written. */
+/** Puts what Viztus Studio decides (the last day) back into a tour.json that processing has just written. */
 async function stampTourJson(tourId: string) {
   const t = await one<Tour>('SELECT * FROM intus_tours WHERE id = ?', tourId);
   if (!t?.expires || !toursBucket()) return;
@@ -430,8 +430,8 @@ export async function cloneTour(u: User, tourId: string, f: { name: string; titl
 }
 
 /**
- * Tours made before Intus admin live only in the tour store. The service owner gets each of them as an
- * imported tour the first time Intus admin is opened (and whenever a new one appears there).
+ * Tours made before Viztus Studio live only in the tour store. The service owner gets each of them as an
+ * imported tour the first time Viztus Studio is opened (and whenever a new one appears there).
  */
 export async function importFromStore(owner: User) {
   const b = toursBucket();
@@ -747,7 +747,7 @@ export async function getPreview(u: User, jobId: string, step: string) {
 
 // ---------------------------------------------------------------- pages
 
-/** For Intus admin pages: the signed-in person with access, or a redirect / 404. */
+/** For Viztus Studio pages: the signed-in person with access, or a redirect / 404. */
 export async function requireIntus(Astro: import('astro').AstroGlobal): Promise<User | Response> {
   const { me } = await import('./users');
   const { url } = await import('./server');

@@ -1,4 +1,4 @@
-// Brings earlier tour visits into Probe from the Intus statistics service.
+// Brings earlier tour visits into Probe from the Viztus statistics service.
 // The browser drives it step by step: sign in (the password passes through once and is never stored), then one page of visits at a time.
 import type { APIRoute } from 'astro';
 import { envForApi } from '../../../lib/page';
@@ -32,7 +32,7 @@ export const POST: APIRoute = async (ctx) => {
   if (env.kind !== 'tour') return json({ error: 'Not a tour environment.' }, 400);
   const b: any = await ctx.request.json().catch(() => null);
   const base = sourceOf(b?.base);
-  if (!b || !base) return json({ error: 'Enter the https address of Intus statistics.' }, 400);
+  if (!b || !base) return json({ error: 'Enter the https address of Viztus statistics.' }, 400);
   try {
     if (b.step === 'login') {
       const login = await ask(`${base}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: String(b.email || ''), password: String(b.password || '') }) });
@@ -61,6 +61,6 @@ export const POST: APIRoute = async (ctx) => {
     }
     return json({ error: 'Bad request.' }, 400);
   } catch (e: any) {
-    return json({ error: `Intus statistics didn’t answer (${String(e?.message || e).slice(0, 120)}).` }, 502);
+    return json({ error: `Viztus statistics didn’t answer (${String(e?.message || e).slice(0, 120)}).` }, 502);
   }
 };

@@ -9,12 +9,12 @@ if (user instanceof Response) return user;
 const tid = String(Astro.params.id);
 const t = await getTour(user, tid);
 if (!t) return new Response('Not found', { status: 404 });
-const back = url(`intus/o/${tid}`);
+const back = url(`studio/o/${tid}`);
 const tj = t.published ? await readTourJson(tid).catch(() => null) : null;
 if (!tj?.map?.levels?.length) return Astro.redirect(`${back}?done=nomap`, 303);
 ---
-<App title={`Rooms · ${t.title} · Intus`}>
-  <div class="z-rooms" data-rooms data-tour={t.id} data-api={url('intus/api/')}>
+<App title={`Rooms · ${t.title} · Viztus Studio`}>
+  <div class="z-rooms" data-rooms data-tour={t.id} data-api={url('studio/api/')}>
     <header class="zr-top">
       <a class="zr-btn" href={back} data-leave>← Tour</a>
       <div class="zr-title"><b data-no-i18n>{t.title}</b><span>Rooms and floor map</span></div>
