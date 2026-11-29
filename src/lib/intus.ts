@@ -5,7 +5,7 @@
 //   INTUS_UPLOADS  uploaded videos and photos (R2 bucket intus-uploads-eu, EU jurisdiction) — <tour>/<upload id>/<file>
 // Processing runs on GPU workers outside Cloudflare; they talk to /api/intus-worker (see pages/api/intus-worker).
 import { env } from 'cloudflare:workers';
-import { APP_HOME, BASE, db, id as newId } from './server';
+import { BASE, db, id as newId } from './server';
 import { isServiceOwner, type User } from './users';
 
 const E = env as any;
@@ -14,7 +14,13 @@ export const uploadsBucket = (): R2Bucket | null => E.INTUS_UPLOADS ?? null;
 /** The public Intus viewer; a tour opens at <app>?t=<id>. */
 export const appUrl = () => String(E.INTUS_APP_URL || 'https://nassauweb.webflow.io/intus').replace(/\/+$/, '');
 export const tourLink = (id: string) => `${appUrl()}?t=${encodeURIComponent(id)}`;
-export const workerApi = () => `${APP_HOME}${BASE}/api/intus-worker`;
+/**
+ * This deployment's own address at Cloudflare. Large files (the GPU workers' downloads and uploads, and the videos
+ * people upload) go here and not to the public address, which passes through Webflow and counts against the
+ * site's bandwidth there.
+ */
+export const directHome = () => String(E.PROBE_DIRECT || 'https://probe-app.oliver-44b.workers.dev').replace(/\/+$/, '');
+export const workerApi = () => `${directHome()}${BASE}/api/intus-worker`;
 
 const all = async <T>(sql: string, ...b: unknown[]) => (await db().prepare(sql).bind(...b).all<T>()).results;
 const one = async <T>(sql: string, ...b: unknown[]) => db().prepare(sql).bind(...b).first<T>();
@@ -480,7 +486,46 @@ export async function startUpload(u: User, tourId: string, f: { name: string; si
   const mp = await b.createMultipartUpload(key, { httpMetadata: { contentType: f.type || 'application/octet-stream' } });
   await db().prepare(`INSERT INTO intus_uploads (id, tour_id, name, size, type, r2_key, upload_id, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'uploading', ?)`)
     .bind(uid, tourId, name, size, f.type || null, key, mp.uploadId, Date.now()).run();
-  return { id: uid, partSize: PART_SIZE, parts: Math.ceil(size / PART_SIZE) };
+  // In local development the parts stay on the local address unless PROBE_DIRECT points somewhere.
+  const direct = import.meta.env.DEV && !E.PROBE_DIRECT ? null : await uploadTicket(uid);
+  return { id: uid, partSize: PART_SIZE, parts: Math.ceil(size / PART_SIZE), direct };
+}
+
+// The parts of a video go from the browser straight to this deployment's own address (directHome), not through
+// the public one. There is no sign-in cookie on that address, so upload-start hands out a ticket for the one upload.
+const TICKET_TTL = 24 * 3600 * 1000;
+async function ticketSig(uploadId: string, exp: number) {
+  const key = String(E.INTUS_WORKER_KEY || '');
+  if (key.length < 24) return null;
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(`intus-upload:${uploadId}:${exp}`)));
+  return btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function uploadTicket(uploadId: string) {
+  const exp = Date.now() + TICKET_TTL, sig = await ticketSig(uploadId, exp);
+  return sig ? { url: `${directHome()}${BASE}/api/intus-upload/part`, token: `${exp}.${sig}` } : null;
+}
+const refused = (msg: string, status: number) => Object.assign(new Error(msg), { status });
+
+/** One part of an upload, sent with the ticket from upload-start (see pages/api/intus-upload). */
+export async function uploadPartWithTicket(uploadId: string, token: string, n: number, body: ReadableStream | ArrayBuffer) {
+  const [e, sig = ''] = token.split('.'), exp = Number(e);
+  const want = Number.isFinite(exp) ? await ticketSig(uploadId, exp) : null;
+  let diff = !want || want.length !== sig.length ? 1 : 0;
+  if (want && !diff) for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff) throw refused('This upload is not allowed.', 403);
+  if (exp < Date.now()) throw refused('This upload has taken too long. Start it again.', 401);
+  const up = await one<Upload>('SELECT * FROM intus_uploads WHERE id = ?', uploadId);
+  if (!up) throw refused('Upload not found.', 404);
+  return putPart(up, n, body);
+}
+
+async function putPart(up: Upload, n: number, body: ReadableStream | ArrayBuffer) {
+  if (up.status !== 'uploading' || !up.upload_id) throw new Error('This upload is already finished.');
+  if (!(n >= 1 && n <= 10000)) throw new Error('Bad part number.');
+  const part = await uploadsBucket()!.resumeMultipartUpload(up.r2_key, up.upload_id).uploadPart(n, body);
+  return { n: part.partNumber, etag: part.etag };
 }
 
 async function ownUpload(u: User, uploadId: string) {
@@ -490,11 +535,7 @@ async function ownUpload(u: User, uploadId: string) {
 }
 
 export async function uploadPart(u: User, uploadId: string, n: number, body: ReadableStream | ArrayBuffer) {
-  const up = await ownUpload(u, uploadId);
-  if (up.status !== 'uploading' || !up.upload_id) throw new Error('This upload is already finished.');
-  if (!(n >= 1 && n <= 10000)) throw new Error('Bad part number.');
-  const part = await uploadsBucket()!.resumeMultipartUpload(up.r2_key, up.upload_id).uploadPart(n, body);
-  return { n: part.partNumber, etag: part.etag };
+  return putPart(await ownUpload(u, uploadId), n, body);
 }
 
 export async function completeUpload(u: User, uploadId: string, parts: { n: number; etag: string }[]) {

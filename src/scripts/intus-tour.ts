@@ -31,7 +31,28 @@ window.addEventListener('beforeunload', (e) => { if (busy) { e.preventDefault();
 async function uploadFile(file: File, row: HTMLElement) {
   const bar = row.querySelector('i') as HTMLElement, note = row.querySelector('small') as HTMLElement;
   const start = await call('upload-start', { tour: tourId(), name: file.name, size: file.size, type: file.type });
-  const { id, partSize, parts } = start as { id: string; partSize: number; parts: number };
+  const { id, partSize, parts, direct } = start as { id: string; partSize: number; parts: number; direct?: { url: string; token: string } | null };
+  // The parts go straight to the store's own address. If that address cannot be reached from this network
+  // (some offices block it), they go through the app's own address instead.
+  let straight: 'untried' | 'works' | 'off' = direct ? 'untried' : 'off';
+  const put = async (n: number, blob: Blob) => {
+    if (straight !== 'off') {
+      try {
+        const r = await fetch(`${direct!.url}?id=${encodeURIComponent(id)}&n=${n}`, { method: 'PUT', body: blob, headers: { authorization: `Bearer ${direct!.token}`, 'content-type': 'application/octet-stream' } });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) { straight = 'works'; return j as { n: number; etag: string }; }
+        if (r.status !== 401 && r.status !== 403) throw new Error(j.error || `Error ${r.status}`);
+        straight = 'off';                                    // the ticket ran out or is refused: the signed-in way still works
+      } catch (e) {
+        if (!(e instanceof TypeError) || straight === 'works') throw e;   // a real error, or a hiccup on a line that works: try again
+        straight = 'off';
+      }
+    }
+    const r = await fetch(api('upload-part', `id=${encodeURIComponent(id)}&n=${n}`), { method: 'PUT', body: blob });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+    return j as { n: number; etag: string };
+  };
   const done: { n: number; etag: string }[] = [];
   let sent = 0, next = 1;
   const t0 = Date.now();
@@ -41,9 +62,7 @@ async function uploadFile(file: File, row: HTMLElement) {
       const blob = file.slice((n - 1) * partSize, Math.min(file.size, n * partSize));
       for (let attempt = 1; ; attempt++) {
         try {
-          const r = await fetch(api('upload-part', `id=${encodeURIComponent(id)}&n=${n}`), { method: 'PUT', body: blob });
-          const j = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+          const j = await put(n, blob);
           done.push({ n: j.n, etag: j.etag });
           break;
         } catch (e) {

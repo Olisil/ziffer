@@ -7,8 +7,8 @@ import { relay, relayed, shouldRelay } from './lib/relay';
 
 // Public, cookieless tracker endpoints never touch Clerk.
 // (and Stripe’s webhook, which is verified by its signature, the MCP endpoint, which takes an agent key,
-// and the Intus GPU workers, which carry the worker key)
-const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`);
+// the Intus GPU workers, which carry the worker key, and the parts of an Intus upload, which carry a ticket)
+const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`);
 const PUBLIC = [`${BASE}/sign-in`, `${BASE}/sign-up`];
 const isPublic = (p: string) => PUBLIC.some((x) => p === x || p.startsWith(x + '/'));
 

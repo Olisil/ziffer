@@ -32,4 +32,6 @@ People with Intus choose between **Intus admin** and **Probe** after signing in 
 3. Optional variable `INTUS_APP_URL` if the viewer moves (default `https://nassauweb.webflow.io/intus`).
 4. GPU cloud (RunPod serverless): secret `RUNPOD_API_KEY`, and the endpoint id of each version under Admin → Intus. Without an endpoint, a job waits for any polling worker of that version.
 
+Large files do not go through the public address (probe.nassau.se passes through Webflow, where bandwidth is counted): GPU workers use `https://probe-app.oliver-44b.workers.dev/app/api/intus-worker` (set as `INTUS_API` on the GPU endpoint), and the browser sends the parts of an uploaded video to `/app/api/intus-upload/part` on the same address with a ticket from `upload-start`. Set `PROBE_DIRECT` if that address changes.
+
 Admin → Intus shows which of these are connected. The Webflow Cloud deployment has no access to the tour store, so Intus admin needs the Cloudflare one.
