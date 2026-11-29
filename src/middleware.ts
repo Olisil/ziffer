@@ -1,7 +1,7 @@
 import { clerkMiddleware } from '@clerk/astro/server';
 import { env } from 'cloudflare:workers';
 import type { MiddlewareHandler } from 'astro';
-import { APP_HOME, BASE } from './lib/server';
+import { APP_HOME, BASE, DIRECT_HOME } from './lib/server';
 import { LANG_COOKIE, pickLang, translateResponse } from './lib/i18n';
 import { relay, relayed, shouldRelay } from './lib/relay';
 
@@ -54,7 +54,16 @@ const localized: MiddlewareHandler = async (context, next) => {
   return out;
 };
 
+// cloud.viztus.com exists for large files only (see DIRECT_HOME). Everything else belongs on the public address.
+const DIRECT_HOST = new URL(DIRECT_HOME).hostname;
+const onDirect = (p: string) => p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`);
+
 const routed: MiddlewareHandler = (context, next) => {
+  if (context.url.hostname === DIRECT_HOST && !onDirect(context.url.pathname)) {
+    return context.request.method === 'GET' || context.request.method === 'HEAD'
+      ? Response.redirect(`${APP_HOME}${context.url.pathname.startsWith(BASE) ? context.url.pathname : BASE}${context.url.search}`, 302)
+      : new Response('Not found', { status: 404 });
+  }
   if (isTracker(context.url.pathname)) return next();
   if ((context.request.method === 'GET' || context.request.method === 'HEAD') && OLD_HOSTS.has(publicHost(context.request, context.url)))
     return Response.redirect(`${APP_HOME}${context.url.pathname}${context.url.search}`, 301);

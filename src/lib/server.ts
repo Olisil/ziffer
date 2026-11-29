@@ -8,6 +8,11 @@ export const db = () => (env as unknown as Env).DB;
 export const BASE = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 /** Public home of the service; links in emails and background jobs use it. */
 export const APP_HOME = 'https://probe.nassau.se';
+/**
+ * The app's own address at Cloudflare, for large files only: the parts of an Intus upload and the GPU workers.
+ * The public address passes through Webflow, where every gigabyte counts against the site's bandwidth.
+ */
+export const DIRECT_HOME = 'https://cloud.viztus.com';
 
 export const url = (p = '') => `${BASE}/${p.replace(/^\/+/, '')}`;
 

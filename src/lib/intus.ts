@@ -5,7 +5,7 @@
 //   INTUS_UPLOADS  uploaded videos and photos (R2 bucket intus-uploads-eu, EU jurisdiction) — <tour>/<upload id>/<file>
 // Processing runs on GPU workers outside Cloudflare; they talk to /api/intus-worker (see pages/api/intus-worker).
 import { env } from 'cloudflare:workers';
-import { BASE, db, id as newId } from './server';
+import { BASE, DIRECT_HOME, db, id as newId } from './server';
 import { isServiceOwner, type User } from './users';
 
 const E = env as any;
@@ -15,11 +15,11 @@ export const uploadsBucket = (): R2Bucket | null => E.INTUS_UPLOADS ?? null;
 export const appUrl = () => String(E.INTUS_APP_URL || 'https://nassauweb.webflow.io/intus').replace(/\/+$/, '');
 export const tourLink = (id: string) => `${appUrl()}?t=${encodeURIComponent(id)}`;
 /**
- * This deployment's own address at Cloudflare. Large files (the GPU workers' downloads and uploads, and the videos
+ * This deployment's own address at Cloudflare (cloud.viztus.com). Large files (the GPU workers' downloads and uploads, and the videos
  * people upload) go here and not to the public address, which passes through Webflow and counts against the
  * site's bandwidth there.
  */
-export const directHome = () => String(E.PROBE_DIRECT || 'https://probe-app.oliver-44b.workers.dev').replace(/\/+$/, '');
+export const directHome = () => String(E.PROBE_DIRECT || DIRECT_HOME).replace(/\/+$/, '');
 export const workerApi = () => `${directHome()}${BASE}/api/intus-worker`;
 
 const all = async <T>(sql: string, ...b: unknown[]) => (await db().prepare(sql).bind(...b).all<T>()).results;
@@ -507,6 +507,13 @@ async function uploadTicket(uploadId: string) {
   return sig ? { url: `${directHome()}${BASE}/api/intus-upload/part`, token: `${exp}.${sig}` } : null;
 }
 const refused = (msg: string, status: number) => Object.assign(new Error(msg), { status });
+
+/** A fresh ticket for an upload that is still going when its first one runs out. */
+export async function renewTicket(u: User, uploadId: string) {
+  const up = await ownUpload(u, uploadId);
+  if (up.status !== 'uploading') throw new Error('This upload is already finished.');
+  return { direct: await uploadTicket(up.id) };
+}
 
 /** One part of an upload, sent with the ticket from upload-start (see pages/api/intus-upload). */
 export async function uploadPartWithTicket(uploadId: string, token: string, n: number, body: ReadableStream | ArrayBuffer) {

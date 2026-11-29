@@ -13,8 +13,8 @@ const fmtSize = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n 
 // The page is translated on the server; the few words written here follow the page's language.
 const SV = document.documentElement.lang === 'sv';
 const T = SV
-  ? { of: 'av', left: (m: number) => `cirka ${m} min kvar`, uploaded: 'uppladdad', starting: 'Startar…', remove: 'Ta bort filen?', copied: 'Kopierad', waiting: 'Väntar på ett grafikkort…', starting2: 'Startar' }
-  : { of: 'of', left: (m: number) => `about ${m} min left`, uploaded: 'uploaded', starting: 'Starting…', remove: 'Remove this file?', copied: 'Copied', waiting: 'Waiting for a GPU…', starting2: 'Starting' };
+  ? { of: 'av', left: (m: number) => `cirka ${m} min kvar`, uploaded: 'uppladdad', starting: 'Startar…', remove: 'Ta bort filen?', copied: 'Kopierad', waiting: 'Väntar på ett grafikkort…', starting2: 'Startar', unreachable: (h: string) => `Kommer inte fram till ${h}. Kontrollera anslutningen och försök igen.` }
+  : { of: 'of', left: (m: number) => `about ${m} min left`, uploaded: 'uploaded', starting: 'Starting…', remove: 'Remove this file?', copied: 'Copied', waiting: 'Waiting for a GPU…', starting2: 'Starting', unreachable: (h: string) => `Cannot reach ${h}. Check the connection and try again.` };
 
 // Labels of the step pictures (the server sends them in English).
 const PREVIEW_SV: Record<string, string> = {
@@ -31,27 +31,28 @@ window.addEventListener('beforeunload', (e) => { if (busy) { e.preventDefault();
 async function uploadFile(file: File, row: HTMLElement) {
   const bar = row.querySelector('i') as HTMLElement, note = row.querySelector('small') as HTMLElement;
   const start = await call('upload-start', { tour: tourId(), name: file.name, size: file.size, type: file.type });
-  const { id, partSize, parts, direct } = start as { id: string; partSize: number; parts: number; direct?: { url: string; token: string } | null };
-  // The parts go straight to the store's own address. If that address cannot be reached from this network
-  // (some offices block it), they go through the app's own address instead.
-  let straight: 'untried' | 'works' | 'off' = direct ? 'untried' : 'off';
+  const { id, partSize, parts } = start as { id: string; partSize: number; parts: number };
+  // The parts go straight to the store's own address with a ticket for this one upload, not through the app's
+  // public address. (In local development there is no ticket and the parts stay on the local address.)
+  let direct = (start as { direct?: { url: string; token: string } | null }).direct ?? null;
   const put = async (n: number, blob: Blob) => {
-    if (straight !== 'off') {
-      try {
-        const r = await fetch(`${direct!.url}?id=${encodeURIComponent(id)}&n=${n}`, { method: 'PUT', body: blob, headers: { authorization: `Bearer ${direct!.token}`, 'content-type': 'application/octet-stream' } });
-        const j = await r.json().catch(() => ({}));
-        if (r.ok) { straight = 'works'; return j as { n: number; etag: string }; }
-        if (r.status !== 401 && r.status !== 403) throw new Error(j.error || `Error ${r.status}`);
-        straight = 'off';                                    // the ticket ran out or is refused: the signed-in way still works
-      } catch (e) {
-        if (!(e instanceof TypeError) || straight === 'works') throw e;   // a real error, or a hiccup on a line that works: try again
-        straight = 'off';
-      }
+    if (!direct) {
+      const r = await fetch(api('upload-part', `id=${encodeURIComponent(id)}&n=${n}`), { method: 'PUT', body: blob });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+      return j as { n: number; etag: string };
     }
-    const r = await fetch(api('upload-part', `id=${encodeURIComponent(id)}&n=${n}`), { method: 'PUT', body: blob });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
-    return j as { n: number; etag: string };
+    for (let renewed = false; ; renewed = true) {
+      let r: Response;
+      try {
+        r = await fetch(`${direct.url}?id=${encodeURIComponent(id)}&n=${n}`, { method: 'PUT', body: blob, headers: { authorization: `Bearer ${direct.token}`, 'content-type': 'application/octet-stream' } });
+      } catch { throw new Error(T.unreachable(new URL(direct.url).hostname)); }
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return j as { n: number; etag: string };
+      if (r.status !== 401 || renewed) throw new Error(j.error || `Error ${r.status}`);
+      direct = (await call('upload-ticket', { id })).direct;     // a long upload outlives its first ticket
+      if (!direct) throw new Error(j.error || `Error ${r.status}`);
+    }
   };
   const done: { n: number; etag: string }[] = [];
   let sent = 0, next = 1;

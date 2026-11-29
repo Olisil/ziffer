@@ -1,6 +1,7 @@
 // Intus admin's own calls from the browser (signed in, same origin).
 //   POST upload-start    { tour, name, size, type }  → { id, partSize, parts }
-//   PUT  upload-part     ?id&n   (body = the part)    → { n, etag }
+//   PUT  upload-part     ?id&n   (body = the part)    → { n, etag }   (local development; otherwise parts go to api/intus-upload)
+//   POST upload-ticket   { id }                       → { direct } a fresh ticket for an upload that is still going
 //   POST upload-complete { id, parts: [{ n, etag }] }
 //   POST upload-remove   { id }
 //   GET  status          ?tour                        → the tour, its latest job (with its previews) and its uploads (for live progress)
@@ -9,7 +10,7 @@
 //   GET  tour-file       ?tour&file                   → one of the tour's pictures (the plan of a storey)
 //   POST tour-map        { tour, map }                → saves the rooms drawn in the room editor; live right away
 import type { APIRoute } from 'astro';
-import { completeUpload, failStaleJobs, getPreview, getTour, hasIntus, latestJob, listPreviews, listUploads, readTourJson, removeUpload, saveMap, startUpload, tourPicture, uploadPart } from '../../../lib/intus';
+import { completeUpload, failStaleJobs, renewTicket, getPreview, getTour, hasIntus, latestJob, listPreviews, listUploads, readTourJson, removeUpload, saveMap, startUpload, tourPicture, uploadPart } from '../../../lib/intus';
 import { me } from '../../../lib/users';
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -26,6 +27,10 @@ export const ALL: APIRoute = async (ctx) => {
     if (op === 'upload-part' && m === 'PUT') {
       const body = ctx.request.headers.get('content-length') ? ctx.request.body! : await ctx.request.arrayBuffer();
       return json(await uploadPart(u, String(sp.get('id') || ''), Number(sp.get('n')), body));
+    }
+    if (op === 'upload-ticket' && m === 'POST') {
+      const b: any = await ctx.request.json();
+      return json(await renewTicket(u, String(b.id || '')));
     }
     if (op === 'upload-complete' && m === 'POST') {
       const b: any = await ctx.request.json();
