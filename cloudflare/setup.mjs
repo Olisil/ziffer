@@ -13,6 +13,7 @@ if (!token) stop('The repository secret CLOUDFLARE_API_TOKEN is missing or empty
 if (!account) stop('The repository secret CLOUDFLARE_ACCOUNT_ID is missing or empty.');
 if (!/^[0-9a-f]{32}$/i.test(account.trim())) stop('CLOUDFLARE_ACCOUNT_ID should be the 32-character account ID from the Cloudflare dashboard (letters a-f and digits), not a name or an email.');
 
+const DIRECT_HOST = 'cloud.viztus.com';
 const NAME = { worker: 'probe-app', db: 'probe-eu', bucket: 'probe-files-eu', kv: 'probe-app-session', tours: 'intus-tours', uploads: 'intus-uploads-eu' };
 const api = async (method, path, body, headers = {}) => {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
@@ -83,6 +84,10 @@ writeFileSync('wrangler.jsonc', JSON.stringify({
   compatibility_date: '2026-11-01',
   compatibility_flags: ['nodejs_compat'],
   workers_dev: true,
+  // The app's own address at Cloudflare for large files (Intus uploads and the GPU workers). The public address,
+  // probe.nassau.se, passes through Webflow, where bandwidth is counted. Cloudflare makes the DNS record and the
+  // certificate itself; the token needs Zone > Workers Routes > Edit for viztus.com.
+  routes: [{ pattern: DIRECT_HOST, custom_domain: true }],
   keep_vars: true, // secrets and variables are set in the Cloudflare dashboard and must survive deploys
   d1_databases: [{ binding: 'DB', database_name: NAME.db, database_id: db.uuid, migrations_dir: 'migrations' }],
   kv_namespaces: [{ binding: 'SESSION', id: kv.id }],
