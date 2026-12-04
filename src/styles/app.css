@@ -1219,8 +1219,8 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .z-version-form { margin-top: 12px; padding: 14px; border: 1px solid var(--_theme---border); border-radius: 12px; }
 
 /* ---- Viztus room editor: a dark workspace in both themes, since the plan pictures and the 3D map are drawn for dark */
-.z-rooms { --zr-bg: #0d0d0e; --zr-panel: #141416; --zr-panel-2: #1a1a1d; --zr-ink: #f4f1ec; --zr-muted: rgba(244,241,236,.62); --zr-faint: rgba(244,241,236,.4);
-  --zr-line: rgba(244,241,236,.12); --zr-line-2: rgba(244,241,236,.22); --zr-accent: #e8dcc7; --zr-bad: #f08a7a;
+.z-rooms { --zr-bg: #0d0d0e; --zr-panel: #141416; --zr-panel-2: #1a1a1d; --zr-ink: #f6f6f6; --zr-muted: rgba(246,246,246,.62); --zr-faint: rgba(246,246,246,.4);
+  --zr-line: rgba(246,246,246,.12); --zr-line-2: rgba(246,246,246,.22); --zr-accent: #ffffff; --zr-bad: #f08a7a;
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--zr-bg); color: var(--zr-ink); font-size: 14px; color-scheme: dark; }
 .zr-top { display: flex; align-items: center; gap: 10px 12px; padding: 12px 18px; border-bottom: 1px solid var(--zr-line); flex-wrap: wrap; }
 .zr-title { display: flex; flex-direction: column; min-width: 0; margin-right: 6px; }
@@ -1230,25 +1230,25 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .zr-msg { margin-left: auto; font-size: 13px; color: var(--zr-muted); }
 .zr-msg.bad { color: var(--zr-bad); }
 .zr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--zr-line-2); background: transparent; color: var(--zr-ink); font: inherit; font-size: 13.5px; text-decoration: none; cursor: pointer; white-space: nowrap; }
-.zr-btn:hover:not(:disabled) { background: rgba(244,241,236,.07); border-color: rgba(244,241,236,.34); }
+.zr-btn:hover:not(:disabled) { background: rgba(246,246,246,.07); border-color: rgba(246,246,246,.34); }
 .zr-btn:disabled { opacity: .4; cursor: default; }
 .zr-btn.small { padding: 6px 11px; font-size: 12.5px; }
 .zr-btn.ghost { border-color: transparent; }
 .zr-btn.primary { background: var(--zr-accent); border-color: var(--zr-accent); color: #141414; font-weight: 600; }
 .zr-btn.primary:hover:not(:disabled) { background: #f2e8d6; }
 .zr-btn.danger { color: var(--zr-bad); }
-.zr-btn.on { background: rgba(232,220,199,.16); border-color: rgba(232,220,199,.5); }
+.zr-btn.on { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.5); }
 .zr-seg { display: inline-flex; padding: 3px; border: 1px solid var(--zr-line); border-radius: 999px; background: var(--zr-panel-2); }
 .zr-seg:empty { display: none; }
 .zr-seg button { border: 0; background: transparent; padding: 6px 13px; border-radius: 999px; cursor: pointer; color: var(--zr-muted); font: inherit; font-size: 13px; }
-.zr-seg button.on { background: rgba(244,241,236,.12); color: var(--zr-ink); }
+.zr-seg button.on { background: rgba(246,246,246,.12); color: var(--zr-ink); }
 .zr-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
 .zr-plan { position: relative; min-height: 0; background: #101012; }
 .zr-plan canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .zr-help { position: absolute; left: 12px; right: 64px; bottom: 12px; width: fit-content; max-width: calc(100% - 76px); font-size: 12px; line-height: 1.45; color: var(--zr-muted); background: rgba(13,13,14,.78); padding: 6px 10px; border-radius: 8px; pointer-events: none; }
 .zr-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
 .zr-zoom button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--zr-line-2); background: rgba(13,13,14,.78); color: var(--zr-ink); font-size: 17px; line-height: 1; cursor: pointer; }
-.zr-zoom button:hover { background: rgba(244,241,236,.1); }
+.zr-zoom button:hover { background: rgba(246,246,246,.1); }
 .zr-side { border-left: 1px solid var(--zr-line); background: var(--zr-panel); display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .zr-props { padding: 16px 18px; border-bottom: 1px solid var(--zr-line); }
 .zr-props h3 { margin: 0 0 12px; font-family: 'Hubot Sans', Inter, sans-serif; font-weight: 600; font-size: 17px; line-height: 1.2; }
@@ -1256,7 +1256,7 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .zr-f { display: block; }
 .zr-f > span { display: block; margin-bottom: 6px; font-size: 12px; color: var(--zr-muted); }
 .zr-f input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--zr-line); background: var(--zr-panel-2); color: var(--zr-ink); font: inherit; outline: none; }
-.zr-f input:focus { border-color: rgba(232,220,199,.6); }
+.zr-f input:focus { border-color: rgba(255,255,255,.6); }
 .zr-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 14px; }
 .zr-chips button { border: 1px solid var(--zr-line); background: transparent; border-radius: 999px; padding: 4px 9px; font: inherit; font-size: 11.5px; color: var(--zr-muted); cursor: pointer; }
 .zr-chips button:hover { color: var(--zr-ink); border-color: var(--zr-line-2); }
@@ -1266,8 +1266,8 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .zr-list { padding: 10px 10px 14px; }
 .zr-grp { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--zr-faint); margin: 10px 8px 6px; }
 .zr-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: transparent; color: var(--zr-ink); font: inherit; border-radius: 10px; cursor: pointer; text-align: left; }
-.zr-item:hover { background: rgba(244,241,236,.05); }
-.zr-item.on { background: rgba(232,220,199,.13); }
+.zr-item:hover { background: rgba(246,246,246,.05); }
+.zr-item.on { background: rgba(255,255,255,.13); }
 .zr-item i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .zr-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zr-item small { color: var(--zr-faint); font-size: 11px; }

@@ -39,7 +39,8 @@ if (Astro.request.method === 'POST') {
       case 'process': {
         const s = cleanSettings(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
         for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth', 'collision', 'freshRooms'] as const) s[k] = f.get(k) === 'on';
-        s.eyeHeight = (t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS).eyeHeight; // set under "Viewing and availability"
+        const kept = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;   // set under "Viewing and availability"
+        s.eyeHeight = kept.eyeHeight; s.intro = kept.intro; s.spots = kept.spots;
         await startJob(user, tid, String(f.get('version') || ''), s);
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=process#processing`, 303);
       }
@@ -47,7 +48,7 @@ if (Astro.request.method === 'POST') {
         await cancelJob(user, String(f.get('job') || ''));
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=cancel#processing`, 303);
       case 'viewing':
-        await updateViewing(user, tid, { eyeHeight: String(f.get('eyeHeight') || ''), expires: String(f.get('expires') || ''), spawn: String(f.get('spawn') || '') });
+        await updateViewing(user, tid, { eyeHeight: String(f.get('eyeHeight') || ''), expires: String(f.get('expires') || ''), spawn: String(f.get('spawn') || ''), intro: String(f.get('intro') || ''), spots: String(f.get('spots') || '') });
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${t.published ? 'viewingLive' : 'viewing'}#viewing`, 303);
       case 'delete': {
         if (String(f.get('confirm') || '').trim() !== tid) throw new Error(`Type “${tid}” to confirm.`);
@@ -69,6 +70,7 @@ const job = jobs[0] ?? null;
 const active = job && (job.status === 'queued' || job.status === 'running');
 const s = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;
 const tj = t.published ? await readTourJson(tid).catch(() => null) : null;
+const spotCount = Array.isArray(tj?.spots) ? tj.spots.length : 0;
 const files = t.published ? await tourFiles(tid).catch(() => []) : [];
 const rooms: { name?: string; id?: string; hidden?: boolean }[] = Array.isArray(tj?.map?.rooms) ? tj.map.rooms : [];
 const hasMap = !!tj?.map?.levels?.length;
@@ -129,10 +131,11 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
         </ul>
         {!active && uploadsBucket() && (
           <label class="z-dropzone" data-drop>
-            <input type="file" multiple accept=".osv,.insv,.360,.mp4,.mov,.m4v,.mkv,.jpg,.jpeg,.png,.tif,.tiff,.heic,.dng,.webp,.ply,.bin,.txt,.json,video/*,image/*" hidden data-files />
+            <input type="file" multiple accept=".osv,.insv,.360,.mp4,.mov,.m4v,.mkv,.jpg,.jpeg,.png,.tif,.tiff,.heic,.dng,.webp,.ply,.bin,.txt,.json,.zip,video/*,image/*" hidden data-files />
             <b>Drop files here or click to choose</b>
             <small class="muted">Large videos upload in parts; keep this page open until every file says uploaded.</small>
             <small class="muted">Already trained in Spirula Studio? Drop the splat.ply with images.bin (from sparse/0) and scene_transform.json (from the run folder) to publish it without training.</small>
+            <small class="muted">For 360 spots on such a tour, add a spots.zip made from the same dataset.</small>
           </label>
         )}
         <div class="z-intus-queue" data-queue hidden></div>
@@ -252,6 +255,24 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
         <div class="z-card-head"><span class="z-card-title">Viewing and availability</span></div>
         <form method="post" class="z-form">
           <input type="hidden" name="action" value="viewing" />
+          <fieldset class="z-field" style="border:0;padding:0;margin:0">
+            <legend style="margin-bottom:6px">Start screen</legend>
+            <div class="z-radio-cards">
+              <label class="z-radio-card">
+                <input type="radio" name="intro" value="minimal" checked={s.intro === 'minimal'} />
+                <span><b>Embedded in a page</b><span class="muted">The page already shows the name and address. The tour starts with only the button and how to move.</span></span>
+              </label>
+              <label class="z-radio-card">
+                <input type="radio" name="intro" value="full" checked={s.intro !== 'minimal'} />
+                <span><b>On its own</b><span class="muted">The start screen shows the title, the address, the rooms and the floor map.</span></span>
+              </label>
+            </div>
+          </fieldset>
+          <label class="z-field">360 spots
+            <select class="z-select" name="spots"><option value="on" selected={s.spots}>On</option><option value="off" selected={!s.spots}>Off</option></select>
+            <small>A spot is a ring on the floor where the camera stood. A visitor can snap to it and see the real 360 photo taken there, the view out of the windows too.</small>
+            <small>{spotCount ? `This tour has ${spotCount} spots.` : t.published ? 'This tour has no spots yet. They are made the next time it is processed from a 360 video.' : 'Spots are made when a 360 video is processed.'}</small>
+          </label>
           <label class="z-field">Last day the tour is shown<input class="z-input" type="date" name="expires" value={t.expires ?? ''} /><small>Leave empty for no end. After this day the link only says that the tour is no longer available.</small></label>
           <label class="z-field">Eye height (m)<input class="z-input" type="number" name="eyeHeight" min="1.2" max="2" step="0.05" value={tj?.eyeHeight ?? s.eyeHeight} /></label>
           {t.published ? (

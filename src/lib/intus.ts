@@ -117,6 +117,10 @@ export type Settings = {
   depth: boolean; floaters: 'off' | 'mild' | 'moderate'; lite: number; crop: number; eyeHeight: number; start: string; end: string; maxMb?: number; thin?: 'adaptive' | 'uniform'; liteMax?: number;
   // the choices intus studio had under Advanced
   up: Up; collision: boolean; freshRooms: boolean; maxSize: number;
+  /** Start screen of the viewer: 'minimal' for a tour embedded in a page that already shows name and address, 'full' stand-alone. */
+  intro: 'minimal' | 'full';
+  /** Show the 360 spots the processing made (rings to snap to, with the real 360 photo). */
+  spots: boolean;
 };
 export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
 export type Up = (typeof UPS)[number];
@@ -124,6 +128,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'high', removePeople: true, removeText: 'person; shadow of a person; hand; selfie stick', fps: 3, adaptive: true, skipBlurry: true,
   depth: true, floaters: 'mild', lite: 30, crop: 5, eyeHeight: 1.6, start: '', end: '',
   up: 'auto', collision: true, freshRooms: false, maxSize: 1.5,
+  intro: 'full', spots: true,
 };
 const clamp = (n: number, lo: number, hi: number, d: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d);
 const TIME_RE = /^(\d{1,2}:)?\d{1,2}(:\d{1,2})?(\.\d+)?$/;
@@ -150,6 +155,8 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     collision: bool('collision'),
     freshRooms: bool('freshRooms'),
     maxSize: num('maxSize', 0.2, 5),
+    intro: s('intro') === 'minimal' ? 'minimal' : s('intro') === 'full' ? 'full' : d.intro,
+    spots: bool('spots'),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
@@ -209,16 +216,17 @@ async function freeId(base: string) {
   return `${base}-${newId(4)}`;
 }
 
-export async function createTour(u: User, f: { title: string; subtitle?: string; eyebrow?: string; lang?: string; name?: string }) {
+export async function createTour(u: User, f: { title: string; subtitle?: string; eyebrow?: string; lang?: string; name?: string; intro?: string }) {
   const title = (f.title || '').trim().slice(0, 120);
   if (!title) throw new Error('Give the tour a title.');
   const a = await accessRow(u.id);
   const tid = await freeId(slugify(f.name || title));
   const now = Date.now();
-  await db().prepare(`INSERT INTO intus_tours (id, owner_id, company, title, subtitle, eyebrow, lang, status, created, updated)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`)
+  const settings: Settings = { ...DEFAULT_SETTINGS, intro: f.intro === 'full' ? 'full' : 'minimal' };
+  await db().prepare(`INSERT INTO intus_tours (id, owner_id, company, title, subtitle, eyebrow, lang, status, settings, created, updated)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`)
     .bind(tid, u.id, a?.company ?? null, title, (f.subtitle || '').trim().slice(0, 160) || null,
-      ((f.eyebrow ?? brandOf(a).eyebrow) || '').trim().slice(0, 80) || null, f.lang === 'en' ? 'en' : 'sv', now, now).run();
+      ((f.eyebrow ?? brandOf(a).eyebrow) || '').trim().slice(0, 80) || null, f.lang === 'en' ? 'en' : 'sv', JSON.stringify(settings), now, now).run();
   return tid;
 }
 
@@ -263,7 +271,7 @@ export function parseSpawn(text: string) {
  * How the tour is shown: eye height, the last day it is available and, for a tour without rooms, the start point.
  * A published tour gets them in its tour.json right away.
  */
-export async function updateViewing(u: User, tourId: string, f: { eyeHeight: string; expires: string; spawn?: string }) {
+export async function updateViewing(u: User, tourId: string, f: { eyeHeight: string; expires: string; spawn?: string; intro?: string; spots?: string }) {
   const t = await getTour(u, tourId);
   if (!t) throw new Error('Tour not found.');
   const expires = f.expires.trim();
@@ -272,24 +280,38 @@ export async function updateViewing(u: User, tourId: string, f: { eyeHeight: str
   const eye = f.eyeHeight.trim() === '' ? s.eyeHeight : clamp(Number(f.eyeHeight.replace(',', '.')), 1.2, 2, s.eyeHeight);
   const spawn = f.spawn?.trim() ? parseSpawn(f.spawn) : null;
   if (spawn && !t.published) throw new Error('The start point can be set once the tour is published.');
+  const intro = f.intro === 'minimal' ? 'minimal' : f.intro === 'full' ? 'full' : s.intro;
+  const spots = f.spots === 'on' ? true : f.spots === 'off' ? false : s.spots;
   await db().prepare('UPDATE intus_tours SET expires = ?, settings = ?, updated = ? WHERE id = ?')
-    .bind(expires || null, JSON.stringify({ ...s, eyeHeight: eye }), Date.now(), tourId).run();
+    .bind(expires || null, JSON.stringify({ ...s, eyeHeight: eye, intro, spots }), Date.now(), tourId).run();
   if (t.published && toursBucket()) {
     const tj = await readTourJson(tourId);
     if (tj) {
-      const next = { ...tj, eyeHeight: eye, ...(spawn ? { spawn } : {}) };
+      const next = viewerChoices({ ...tj, eyeHeight: eye, ...(spawn ? { spawn } : {}) }, { intro, spots });
       if (expires) next.expires = expires; else delete next.expires;
       await writeTourJson(tourId, next);
     }
   }
 }
 
-/** Puts what Viztus Studio decides (the last day) back into a tour.json that processing has just written. */
+/** The studio's choices as the viewer reads them in tour.json: "intro": "minimal", and "spotsOff": true. */
+function viewerChoices(tj: any, c: { intro: 'minimal' | 'full'; spots: boolean }) {
+  const next = { ...tj };
+  if (c.intro === 'minimal') next.intro = 'minimal'; else delete next.intro;
+  if (c.spots) delete next.spotsOff; else next.spotsOff = true;
+  return next;
+}
+
+/** Puts what Viztus Studio decides (the last day, the start screen, 360 spots on or off) back into a tour.json that processing has just written. */
 async function stampTourJson(tourId: string) {
   const t = await one<Tour>('SELECT * FROM intus_tours WHERE id = ?', tourId);
-  if (!t?.expires || !toursBucket()) return;
+  if (!t || !toursBucket()) return;
   const tj = await readTourJson(tourId);
-  if (tj && tj.expires !== t.expires) await writeTourJson(tourId, { ...tj, expires: t.expires });
+  if (!tj) return;
+  const st = settingsOf(t.settings);
+  const next = viewerChoices(tj, st);
+  if (t.expires) next.expires = t.expires;
+  if (JSON.stringify(next) !== JSON.stringify(tj)) await writeTourJson(tourId, next);
 }
 
 // ---- rooms and floor map (what intus studio's room editor did)
@@ -469,7 +491,9 @@ const ACCEPT = /\.(osv|insv|360|mp4|mov|m4v|mkv|avi|lrv|jpg|jpeg|png|tif|tiff|he
 /** With a finished splat (.ply) come the cameras of its dataset: sparse/0 and the training run's scene_transform.json. */
 export const CAMERA_FILES = ['images.bin', 'images.txt', 'cameras.bin', 'cameras.txt', 'points3D.bin', 'points3D.txt', 'gauge.txt', 'scene_transform.json'];
 export const isSplatFile = (name: string) => /\.ply$/i.test(name);
-const acceptable = (name: string) => ACCEPT.test(name) || CAMERA_FILES.includes(name);
+/** With a finished splat can also come spots.zip: the 360 photos of its dataset, made with tools/spots.py of the viewer's repository. */
+export const SPOTS_ZIP = 'spots.zip';
+const acceptable = (name: string) => ACCEPT.test(name) || CAMERA_FILES.includes(name) || name.toLowerCase() === SPOTS_ZIP;
 
 export const listUploads = (tourId: string) => all<Upload>('SELECT * FROM intus_uploads WHERE tour_id = ? ORDER BY created', tourId);
 

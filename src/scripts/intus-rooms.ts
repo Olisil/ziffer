@@ -136,7 +136,7 @@ export function initRooms() {
       ctx.globalAlpha = 0.9; ctx.drawImage(img, x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1;
     }
     // 1 m grid, faint
-    ctx.strokeStyle = 'rgba(244,241,236,0.045)'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = 'rgba(246,246,246,0.045)'; ctx.lineWidth = 1; ctx.beginPath();
     const [gu0, gv0] = P(0, 0), [gu1, gv1] = P(w, h);
     for (let u = Math.ceil(gu0); u < gu1; u++) { const [x] = S(u, 0); ctx.moveTo(x, 0); ctx.lineTo(x, h); }
     for (let v = Math.ceil(gv0); v < gv1; v++) { const [, y] = S(0, v); ctx.moveTo(0, y); ctx.lineTo(w, y); }
@@ -144,7 +144,7 @@ export function initRooms() {
     // where the camera was carried on this storey: start points belong on or near it
     if (path.length) {
       const a = map.angle || 0, top = map.levels[level + 1]?.y ?? Infinity;
-      ctx.fillStyle = 'rgba(244,241,236,0.28)';
+      ctx.fillStyle = 'rgba(246,246,246,0.28)';
       for (const p of path) {
         if (p[1] < L.y - 0.4 || p[1] >= top - 0.4) continue;
         const [u, v] = toPlan(a, p[0], p[2]); const [x, y] = S(u, v);
@@ -176,9 +176,9 @@ export function initRooms() {
         ctx.font = '500 12.5px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const t = (r.name || '') + (map.startRoom === r.id ? '  ★' : '');
         const tw = ctx.measureText(t).width + 16;
-        ctx.fillStyle = on ? 'rgba(232,220,199,.95)' : 'rgba(13,13,14,.78)';
+        ctx.fillStyle = on ? 'rgba(255,255,255,.95)' : 'rgba(13,13,14,.78)';
         ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx - tw / 2, ly - 25, tw, 22, 11); else ctx.rect(lx - tw / 2, ly - 25, tw, 22); ctx.fill();
-        ctx.fillStyle = on ? '#141414' : '#f4f1ec'; ctx.fillText(t, lx, ly - 13.5);
+        ctx.fillStyle = on ? '#141414' : '#f6f6f6'; ctx.fillText(t, lx, ly - 13.5);
       }
       // start point
       if (r.start) {

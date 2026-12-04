@@ -8,7 +8,7 @@ const user = await requireIntus(Astro);
 if (user instanceof Response) return user;
 let error = '';
 const brand = brandOf(await accessRow(user.id).catch(() => null));
-const v = { title: '', subtitle: '', eyebrow: brand.eyebrow ?? '', lang: 'sv', name: '' };
+const v = { title: '', subtitle: '', eyebrow: brand.eyebrow ?? '', lang: 'sv', name: '', intro: 'minimal' };
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   for (const k of Object.keys(v) as (keyof typeof v)[]) v[k] = String(f.get(k) || '');
@@ -21,6 +21,20 @@ if (Astro.request.method === 'POST') {
   </ol>
   {error && <p class="z-flash bad" role="alert">{error}</p>}
   <form method="post" class="z-card z-form z-intus-new">
+    <fieldset class="z-field" style="border:0;padding:0;margin:0">
+      <legend style="margin-bottom:6px">Where will the tour be shown?</legend>
+      <div class="z-radio-cards">
+        <label class="z-radio-card">
+          <input type="radio" name="intro" value="minimal" checked={v.intro !== 'full'} />
+          <span><b>Embedded in a page</b><span class="muted">The page already shows the name and address. The tour starts with only the button and how to move.</span></span>
+        </label>
+        <label class="z-radio-card">
+          <input type="radio" name="intro" value="full" checked={v.intro === 'full'} />
+          <span><b>On its own</b><span class="muted">The start screen shows the title, the address, the rooms and the floor map.</span></span>
+        </label>
+      </div>
+      <small>You can change this later under “Viewing and availability”.</small>
+    </fieldset>
     <label class="z-field">Title<input class="z-input" name="title" value={v.title} required maxlength="120" placeholder="e.g. Villa Ekbacken" autofocus /><small>Shown large on the tour's start screen.</small></label>
     <label class="z-field">Address<input class="z-input" name="subtitle" value={v.subtitle} maxlength="160" placeholder="Ekbacksvägen 12, Bromma" /></label>
     <label class="z-field">Label above the title<input class="z-input" name="eyebrow" value={v.eyebrow} maxlength="80" placeholder="Broker firm" /><small>Usually the broker. Your company's label is filled in.</small></label>

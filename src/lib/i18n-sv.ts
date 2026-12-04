@@ -1,6 +1,19 @@
 // Swedish UI text. Keys are the English text exactly as rendered (whitespace collapsed).
 // Dynamic text (numbers, names, dates) is handled by RULES below; anything not found stays in English.
 export const SV: Record<string, string> = {
+  // Viztus Studio: start screen and 360 spots
+  'Where will the tour be shown?': 'Var ska visningen visas?',
+  'Embedded in a page': 'Inbäddad på en sida',
+  'The page already shows the name and address. The tour starts with only the button and how to move.': 'Sidan visar redan namn och adress. Visningen startar med bara knappen och hur man rör sig.',
+  'On its own': 'Fristående',
+  'The start screen shows the title, the address, the rooms and the floor map.': 'Startskärmen visar titel, adress, rummen och planritningen.',
+  'You can change this later under “Viewing and availability”.': 'Du kan ändra det senare under ”Visning och tillgänglighet”.',
+  'Start screen': 'Startskärm',
+  '360 spots': '360-punkter',
+  'A spot is a ring on the floor where the camera stood. A visitor can snap to it and see the real 360 photo taken there, the view out of the windows too.': 'En punkt är en ring på golvet där kameran stod. Besökaren kan snappa dit och se det riktiga 360-fotot som togs där, även utsikten genom fönstren.',
+  'This tour has no spots yet. They are made the next time it is processed from a 360 video.': 'Visningen har inga punkter ännu. De skapas nästa gång den bearbetas från en 360-video.',
+  'Spots are made when a 360 video is processed.': 'Punkterna skapas när en 360-video bearbetas.',
+  'For 360 spots on such a tour, add a spots.zip made from the same dataset.': 'Vill du ha 360-punkter på en sådan visning lägger du till en spots.zip gjord från samma dataset.',
   // Navigation and header
   'Overview': 'Översikt', 'Dashboard': 'Översikt', 'Sessions': 'Sessioner', 'Heatmaps': 'Värmekartor', 'Audits': 'Granskningar', 'Versions': 'Versioner', 'Settings': 'Inställningar',
   'Admin': 'Admin', 'Views': 'Vyer', 'Probe home': 'Probe startsida', 'Switch between light and dark mode': 'Växla mellan ljust och mörkt läge', 'Notifications': 'Aviseringar',
@@ -622,6 +635,7 @@ const tr = (s: string) => SV[s] ?? s;
 
 /** Pattern rules for text with numbers, names and dates. Applied to the whole text, then to each " · " part. */
 export const RULES: [RegExp, (...m: string[]) => string][] = [
+  [/^This tour has (\d+) spots\.$/, (_, n) => `Visningen har ${n} punkter.`],
   // Viztus Studio
   [/^(\d+) rooms$/, (_, a) => `${a} rum`], [/^(\d+) storeys$/, (_, a) => `${a} våningar`],
   [/^(\d+) storeys?\. Visitors see them as a small map of the home and can click a room to go there\.$/, (_, a) => `${a} ${n(a, 'våning', 'våningar')}. Besökare ser dem som en liten karta över bostaden och kan klicka på ett rum för att gå dit.`],
