@@ -78,11 +78,14 @@ const COLS: [string, string, string?][] = [
               <span class="z-ov-name"><b>{t.title}</b><span class="muted">{t.subtitle || t.id}</span></span>
               {ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}
             </header>
-            <dl class="z-ov-kpis">
-              <div><dt>Link</dt><dd class="z-mono-sm">?t={t.id}</dd></div>
+            {/* the list's columns, two to a row so nothing is cut off in a narrow tile */}
+            <dl class="z-ov-kpis z-intus-facts">
+              <div><dt>Link</dt><dd class="z-mono-sm" title={`?t=${t.id}`} data-no-i18n>?t={t.id}</dd></div>
+              <div><dt>Last day</dt><dd class:list={[{ warn: ended, muted: !t.expires }]}>{t.expires ? lastDay(t.expires) : '—'}</dd></div>
               <div><dt>Created</dt><dd>{day(t.created)}</dd></div>
-              {t.expires ? <div><dt>Last day</dt><dd class:list={[{ warn: ended }]}>{lastDay(t.expires)}</dd></div> : <div><dt>Updated</dt><dd>{day(t.updated)}</dd></div>}
-              {owner ? <div><dt>Owner</dt><dd>{t.owner_name ?? '—'}</dd></div> : t.company ? <div><dt>Company</dt><dd>{t.company}</dd></div> : null}
+              <div><dt>Updated</dt><dd>{day(t.updated)}</dd></div>
+              {owner ? <div><dt>Owner</dt><dd title={t.owner_name ?? ''} data-no-i18n>{t.owner_name ?? '—'}</dd></div> : null}
+              {t.company ? <div><dt>Company</dt><dd title={t.company} data-no-i18n>{t.company}</dd></div> : null}
             </dl>
             <footer class="z-ov-links">
               <a href={url(`studio/o/${t.id}`)}>Details</a>
