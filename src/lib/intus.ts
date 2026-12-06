@@ -121,6 +121,8 @@ export type Settings = {
   intro: 'minimal' | 'full';
   /** Show the 360 spots the processing made (rings to snap to, with the real 360 photo). */
   spots: boolean;
+  /** Processing picks 360 photos out of the recording (about one every two metres, the sharpest frame at each place). */
+  makeSpots: boolean;
 };
 export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
 export type Up = (typeof UPS)[number];
@@ -128,7 +130,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'high', removePeople: true, removeText: 'person; shadow of a person; hand; selfie stick', fps: 3, adaptive: true, skipBlurry: true,
   depth: true, floaters: 'mild', lite: 30, crop: 5, eyeHeight: 1.6, start: '', end: '',
   up: 'auto', collision: true, freshRooms: false, maxSize: 1.5,
-  intro: 'full', spots: true,
+  intro: 'full', spots: true, makeSpots: true,
 };
 const clamp = (n: number, lo: number, hi: number, d: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d);
 const TIME_RE = /^(\d{1,2}:)?\d{1,2}(:\d{1,2})?(\.\d+)?$/;
@@ -157,6 +159,7 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     maxSize: num('maxSize', 0.2, 5),
     intro: s('intro') === 'minimal' ? 'minimal' : s('intro') === 'full' ? 'full' : d.intro,
     spots: bool('spots'),
+    makeSpots: bool('makeSpots'),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),

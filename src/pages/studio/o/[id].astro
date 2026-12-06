@@ -38,7 +38,7 @@ if (Astro.request.method === 'POST') {
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${t.published ? 'textsLive' : 'texts'}`, 303);
       case 'process': {
         const s = cleanSettings(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
-        for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth', 'collision', 'freshRooms'] as const) s[k] = f.get(k) === 'on';
+        for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth', 'collision', 'freshRooms', 'makeSpots'] as const) s[k] = f.get(k) === 'on';
         const kept = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;   // set under "Viewing and availability"
         s.eyeHeight = kept.eyeHeight; s.intro = kept.intro; s.spots = kept.spots;
         await startJob(user, tid, String(f.get('version') || ''), s);
@@ -191,6 +191,7 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
             </fieldset>
             <label class="z-opt"><input type="checkbox" name="removePeople" checked={s.removePeople} /><span><b>Remove the person filming</b><small class="muted">Masks people, hands and shadows so they don't become ghosts in the tour.</small></span></label>
             <label class="z-opt"><input type="checkbox" name="depth" checked={s.depth} /><span><b>Smooth walls and ceilings</b><small class="muted">Depth and normal maps help plain white surfaces. Adds a few minutes.</small></span></label>
+            <label class="z-opt"><input type="checkbox" name="makeSpots" checked={s.makeSpots} /><span><b>Pick out 360 photos</b><small class="muted">About one every two metres along the walk, the sharpest frame at each place. Visitors can step into them and see the room as the camera did.</small></span></label>
             <details class="z-intus-adv">
               <summary class="z-link">More settings</summary>
               <div class="z-intus-grid">

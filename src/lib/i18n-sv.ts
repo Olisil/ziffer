@@ -518,6 +518,7 @@ export const SV: Record<string, string> = {
   '3 million splats. Most detail in training, but thinned to fit: plain walls can look blotchier on phones.': '3 miljoner splats. Mest detaljer i träningen, men tunnas ut för att få plats: släta väggar kan bli flammigare på mobiler.',
   'Remove the person filming': 'Ta bort den som filmar', "Masks people, hands and shadows so they don't become ghosts in the tour.": 'Maskar personer, händer och skuggor så att de inte blir spöken i visningen.',
   'Smooth walls and ceilings': 'Släta väggar och tak', 'Depth and normal maps help plain white surfaces. Adds a few minutes.': 'Djup- och normalkartor hjälper släta vita ytor. Tar några minuter extra.',
+  'Pick out 360 photos': 'Plocka ut 360-foton', 'About one every two metres along the walk, the sharpest frame at each place. Visitors can step into them and see the room as the camera did.': 'Ungefär ett varannan meter längs gången, den skarpaste bildrutan på varje plats. Besökaren kan kliva in i dem och se rummet som kameran såg det.',
   'More settings': 'Fler inställningar', 'Remove these': 'Ta bort dessa', 'Separated by semicolons.': 'Åtskilda med semikolon.', 'Frames per second': 'Bildrutor per sekund',
   'More frames where you move fast or close': 'Fler bildrutor där du rör dig snabbt eller nära', 'Skip blurry frames': 'Hoppa över suddiga bildrutor', 'Clean-up of haze': 'Rensa bort dis',
   'Mild (recommended)': 'Mild (rekommenderas)', 'Moderate': 'Måttlig', 'Phone version, % of the splats': 'Telefonversion, % av splatsen',
