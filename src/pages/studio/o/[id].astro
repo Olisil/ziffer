@@ -204,6 +204,7 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
                 <label class="z-field">Keep this far from the walk (m)<input class="z-input" type="number" name="crop" min="2" max="20" step="0.5" value={s.crop} /></label>
                 <label class="z-field">Use the video from<input class="z-input" name="start" value={s.start} placeholder="0:00" /></label>
                 <label class="z-field">…until<input class="z-input" name="end" value={s.end} placeholder="end" /></label>
+                <label class="z-field" style="grid-column:1/-1">Extra training settings (for tests)<input class="z-input" name="trainFlags" value={s.trainFlags || ''} placeholder="--opacity-reg 0.005 --sh-reg 0.001" /><small>Passed to the training as written. Leave empty normally.</small></label>
                 <label class="z-field">Largest blob kept (m)<input class="z-input" type="number" name="maxSize" min="0.2" max="5" step="0.1" value={s.maxSize} /><small>Bigger blobs are haze and are dropped.</small></label>
                 <label class="z-field">Which way is up<select class="z-select" name="up">{UPS.map((x) => <option value={x} selected={s.up === x}>{x === 'auto' ? 'Automatic' : x}</option>)}</select><small>Only if the tour comes out tilted or upside down.</small></label>
                 <label class="z-opt"><input type="checkbox" name="collision" checked={s.collision} /><span>Walls and stairs<small class="muted">Off: visitors walk on one flat floor and through walls.</small></span></label>

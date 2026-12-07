@@ -123,6 +123,9 @@ export type Settings = {
   spots: boolean;
   /** Processing picks 360 photos out of the recording (about one every two metres, the sharpest frame at each place). */
   makeSpots: boolean;
+  /** Extra flags for the training program (`--opacity-reg 0.005 --sh-reg 0.001`), for tests. The worker refuses the
+   *  flags that name files, folders, devices or commands. */
+  trainFlags?: string;
 };
 export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
 export type Up = (typeof UPS)[number];
@@ -160,6 +163,7 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     intro: s('intro') === 'minimal' ? 'minimal' : s('intro') === 'full' ? 'full' : d.intro,
     spots: bool('spots'),
     makeSpots: bool('makeSpots'),
+    ...(/^\s*--[a-z]/.test(s('trainFlags')) && /^[A-Za-z0-9 ._,+=-]{1,800}$/.test(s('trainFlags').trim()) ? { trainFlags: s('trainFlags').trim().replace(/\s+/g, ' ') } : {}),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),

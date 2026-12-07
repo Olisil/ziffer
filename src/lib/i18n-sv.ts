@@ -521,6 +521,7 @@ export const SV: Record<string, string> = {
   'Pick out 360 photos': 'Plocka ut 360-foton', 'About one every two metres along the walk, the sharpest frame at each place. Visitors can step into them and see the room as the camera did.': 'Ungefär ett varannan meter längs gången, den skarpaste bildrutan på varje plats. Besökaren kan kliva in i dem och se rummet som kameran såg det.',
   'More settings': 'Fler inställningar', 'Remove these': 'Ta bort dessa', 'Separated by semicolons.': 'Åtskilda med semikolon.', 'Frames per second': 'Bildrutor per sekund',
   'More frames where you move fast or close': 'Fler bildrutor där du rör dig snabbt eller nära', 'Skip blurry frames': 'Hoppa över suddiga bildrutor', 'Clean-up of haze': 'Rensa bort dis',
+  'Extra training settings (for tests)': 'Extra träningsinställningar (för tester)', 'Passed to the training as written. Leave empty normally.': 'Skickas till träningen som de står. Lämna tomt i vanliga fall.',
   'Mild (recommended)': 'Mild (rekommenderas)', 'Moderate': 'Måttlig', 'Phone version, % of the splats': 'Telefonversion, % av splatsen',
   'Keep this far from the walk (m)': 'Behåll så här långt från gångvägen (m)', 'Eye height (m)': 'Ögonhöjd (m)', 'Use the video from': 'Använd videon från', '…until': '…till', 'end': 'slut',
   'Start processing': 'Starta bearbetningen', 'Runs on a GPU in the cloud: frames, masks, camera positions, depth, training and the walkable tour.': 'Körs på ett grafikkort i molnet: bildrutor, masker, kamerapositioner, djup, träning och den gångbara visningen.',
