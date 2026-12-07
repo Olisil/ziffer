@@ -462,24 +462,64 @@ export async function cloneTour(u: User, tourId: string, f: { name: string; titl
   const want = slugify(f.name || title);
   const nid = await freeId(want);
   const now = Date.now();
+  const b = toursBucket();
+  const files = !!(t.published && b);
+  // With files to copy the copy starts as a draft; copyStep publishes it when the last file is in place.
   await db().prepare(`INSERT INTO intus_tours (id, owner_id, company, title, subtitle, eyebrow, lang, status, version_id, settings, published, imported, created, updated)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
-    .bind(nid, t.owner_id, t.company, title, t.subtitle, t.eyebrow, t.lang, t.published ? 'ready' : 'draft', t.version_id, t.settings, t.published, now, now).run();
-  const b = toursBucket();
-  if (t.published && b) {
-    for (const file of await tourFiles(tourId)) {
-      if (file.name === 'tour.json') continue;
-      const o = await b.get(`${tourId}/${file.name}`);
-      if (!o) continue;
-      const { readable, writable } = new FixedLengthStream(o.size);
-      const piped = o.body.pipeTo(writable);
-      await b.put(`${nid}/${file.name}`, readable, { httpMetadata: o.httpMetadata });
-      await piped;
-    }
-    const tj = await readTourJson(tourId);
-    if (tj) await writeTourJson(nid, { ...tj, title });
+    .bind(nid, t.owner_id, t.company, title, t.subtitle, t.eyebrow, t.lang, files || !t.published ? 'draft' : 'ready', t.version_id, t.settings, files ? 0 : t.published, now, now).run();
+  let copying = false;
+  if (files) {
+    await b!.put(copyMark(nid), JSON.stringify({ from: tourId, title }));
+    copying = !(await copyStep(u, nid, 6000)).done;
   }
-  return { id: nid, renamed: nid !== want };
+  return { id: nid, renamed: nid !== want, copying };
+}
+
+// A copy in the making: <copy>/_work/copy.json names the tour its files come from. (tourFiles leaves _work/ out.)
+const copyMark = (tourId: string) => `${tourId}/_work/copy.json`;
+export async function copyingFrom(tourId: string): Promise<{ from: string; title: string } | null> {
+  try { return (await (await toursBucket()?.get(copyMark(tourId)))?.json<{ from: string; title: string }>()) ?? null; } catch { return null; }
+}
+
+/**
+ * Copies the published files a copy still lacks, for about `budget` ms, three at a time, and says how far it got.
+ * The browser calls it again until done, so no single request is long (a tour with 360 spots has some sixty files,
+ * and one long request ran into the gateway's time limit). tour.json goes last; with it the copy is published.
+ * Safe to call again at any time: a file already there in full is not copied twice.
+ */
+export async function copyStep(u: User, tourId: string, budget = 8000): Promise<{ done: boolean; have: number; total: number }> {
+  const t = await getTour(u, tourId);
+  if (!t) throw new Error('Tour not found.');
+  const b = toursBucket();
+  const mark = b ? await copyingFrom(tourId) : null;
+  if (!b || !mark) return { done: true, have: 0, total: 0 };
+  const began = Date.now();
+  const src = (await tourFiles(mark.from)).filter((f) => f.name !== 'tour.json');
+  const got = new Map((await tourFiles(tourId)).map((f) => [f.name, f.size]));
+  const todo = src.filter((f) => got.get(f.name) !== f.size).sort((x, y) => x.size - y.size);
+  let left = todo.length;
+  const next = async () => {
+    for (let f = todo.shift(); f; f = todo.shift()) {
+      const o = await b.get(`${mark.from}/${f.name}`);
+      if (o) {
+        const { readable, writable } = new FixedLengthStream(o.size);
+        const piped = o.body.pipeTo(writable);
+        await b.put(`${tourId}/${f.name}`, readable, { httpMetadata: o.httpMetadata });
+        await piped;
+      }
+      left--;
+      if (Date.now() - began > budget) return;
+    }
+  };
+  await Promise.all([next(), next(), next()]);
+  if (left > 0) return { done: false, have: src.length - left, total: src.length };
+  const tj = await readTourJson(mark.from);
+  if (tj) await writeTourJson(tourId, { ...tj, title: mark.title });
+  const from = await one<Pick<Tour, 'published'>>('SELECT published FROM intus_tours WHERE id = ?', mark.from);
+  await db().prepare("UPDATE intus_tours SET published = ?, status = 'ready', updated = ? WHERE id = ?").bind(tj ? (from?.published ?? 1) : 0, Date.now(), tourId).run();
+  await b.delete(copyMark(tourId));
+  return { done: true, have: src.length, total: src.length };
 }
 
 /**

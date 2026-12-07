@@ -9,8 +9,9 @@
 //   GET  tour-json       ?tour                        → the published tour.json (for the room editor)
 //   GET  tour-file       ?tour&file                   → one of the tour's pictures (the plan of a storey)
 //   POST tour-map        { tour, map }                → saves the rooms drawn in the room editor; live right away
+//   POST copy-step       { tour }                     → { done, have, total } copies some more of a copy's files (called until done)
 import type { APIRoute } from 'astro';
-import { completeUpload, failStaleJobs, renewTicket, getPreview, getTour, hasIntus, latestJob, listPreviews, listUploads, readTourJson, removeUpload, saveMap, startUpload, tourPicture, uploadPart } from '../../../lib/intus';
+import { copyStep, completeUpload, failStaleJobs, renewTicket, getPreview, getTour, hasIntus, latestJob, listPreviews, listUploads, readTourJson, removeUpload, saveMap, startUpload, tourPicture, uploadPart } from '../../../lib/intus';
 import { me } from '../../../lib/users';
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -20,6 +21,10 @@ export const ALL: APIRoute = async (ctx) => {
   if (!u || !(await hasIntus(u))) return json({ error: 'No access to Viztus Studio.' }, 403);
   const op = String(ctx.params.op || ''), m = ctx.request.method, sp = ctx.url.searchParams;
   try {
+    if (op === 'copy-step' && m === 'POST') {
+      const b: any = await ctx.request.json();
+      return json(await copyStep(u, String(b.tour || '')));
+    }
     if (op === 'upload-start' && m === 'POST') {
       const b: any = await ctx.request.json();
       return json(await startUpload(u, String(b.tour || ''), { name: String(b.name || ''), size: Number(b.size), type: b.type ? String(b.type).slice(0, 80) : undefined }));

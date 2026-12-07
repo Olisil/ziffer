@@ -171,4 +171,22 @@ function initCopy() {
   }));
 }
 
-export function initTourPage() { initUploads(); initJob(); initCopy(); }
+// A copy whose files are still being copied: ask for the next batch until all are there, then show the finished copy.
+function initCopying() {
+  const el = document.querySelector<HTMLElement>('[data-copying]');
+  if (!el) return;
+  const n = el.querySelector<HTMLElement>('[data-copying-n]');
+  let fails = 0;
+  const step = async () => {
+    try {
+      const r = await call('copy-step', { tour: tourId() });
+      fails = 0;
+      if (n && r.total) n.textContent = `${r.have} / ${r.total}`;
+      if (r.done) { location.replace(location.pathname + '?copied=1'); return; }
+    } catch { if (++fails > 20) { if (n) n.textContent = '…'; return; } }
+    setTimeout(step, fails ? 3000 : 200);
+  };
+  step();
+}
+
+export function initTourPage() { initUploads(); initJob(); initCopy(); initCopying(); }

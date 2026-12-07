@@ -4,7 +4,7 @@ import IntusShell from '../../../components/IntusShell.astro';
 import { fmt } from '../../../lib/page';
 import { url } from '../../../lib/server';
 import {
-  cancelJob, cleanSettings, cloneTour, DEFAULT_SETTINGS, deleteTour, failStaleJobs, getTour, isExpired, isSplatFile, jobsOf, listPreviews, listUploads, QUALITY, readTourJson,
+  cancelJob, cleanSettings, cloneTour, copyingFrom, DEFAULT_SETTINGS, deleteTour, failStaleJobs, getTour, isExpired, isSplatFile, jobsOf, listPreviews, listUploads, QUALITY, readTourJson,
   requireIntus, setStartTour, settingsOf, startJob, startTourId, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, updateViewing, UPS, uploadsBucket, versionsFor,
 } from '../../../lib/intus';
 import { isServiceOwner } from '../../../lib/users';
@@ -73,6 +73,7 @@ const active = job && (job.status === 'queued' || job.status === 'running');
 const s = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;
 const tj = t.published ? await readTourJson(tid).catch(() => null) : null;
 const spotCount = Array.isArray(tj?.spots) ? tj.spots.length : 0;
+const copying = !t.published && toursBucket() ? await copyingFrom(tid) : null;   // a copy whose files are still on their way
 const owner = isServiceOwner(user);
 const startId = owner && t.published ? await startTourId() : null;   // the tour viztus.com opens by itself
 const files = t.published ? await tourFiles(tid).catch(() => []) : [];
@@ -98,7 +99,8 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
     {t.published ? <a class="z-btn z-btn-primary" href={tourLink(t.id)} target="_blank" rel="noopener">Open tour ↗</a> : null}
   </div>
   <a class="z-back" href={url('studio')}>← All tours</a>
-  {notice && <p class="z-flash" role="status">{notice}</p>}
+  {notice && !copying && <p class="z-flash" role="status">{notice}</p>}
+  {copying && <p class="z-flash" role="status" data-copying>Copying the published files from “{copying.from}”. Keep this page open; it takes about a minute. <b data-copying-n></b></p>}
   {error && <p class="z-flash bad" role="alert">{error}</p>}
   {nomap && <p class="z-flash bad" role="alert">This tour has no floor map yet. Process it again to get rooms and a floor map; its link stays the same.</p>}
   {expired && <p class="z-flash bad" role="status">The last day of this tour has passed, so its link only says that the tour is no longer available. Change or clear the last day under “Viewing and availability” to show it again.</p>}

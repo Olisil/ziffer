@@ -644,6 +644,7 @@ const tr = (s: string) => SV[s] ?? s;
 /** Pattern rules for text with numbers, names and dates. Applied to the whole text, then to each " · " part. */
 export const RULES: [RegExp, (...m: string[]) => string][] = [
   [/^This tour has (\d+) spots\.$/, (_, n) => `Visningen har ${n} punkter.`],
+  [/^Copying the published files from “(.+)”\. Keep this page open; it takes about a minute\.$/, (_, n) => `Kopierar de publicerade filerna från ”${n}”. Låt sidan vara öppen; det tar ungefär en minut.`],
   [/^The start tour now is “(.+)”\.$/, (_, n) => `Startvisning nu är ”${n}”.`],
   // Viztus Studio
   [/^(\d+) rooms$/, (_, a) => `${a} rum`], [/^(\d+) storeys$/, (_, a) => `${a} våningar`],
