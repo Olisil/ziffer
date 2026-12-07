@@ -5,8 +5,9 @@ import { fmt } from '../../../lib/page';
 import { url } from '../../../lib/server';
 import {
   cancelJob, cleanSettings, cloneTour, DEFAULT_SETTINGS, deleteTour, failStaleJobs, getTour, isExpired, isSplatFile, jobsOf, listPreviews, listUploads, QUALITY, readTourJson,
-  requireIntus, settingsOf, startJob, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, updateViewing, UPS, uploadsBucket, versionsFor,
+  requireIntus, setStartTour, settingsOf, startJob, startTourId, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, updateViewing, UPS, uploadsBucket, versionsFor,
 } from '../../../lib/intus';
+import { isServiceOwner } from '../../../lib/users';
 
 const user = await requireIntus(Astro);
 if (user instanceof Response) return user;
@@ -49,6 +50,7 @@ if (Astro.request.method === 'POST') {
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=cancel#processing`, 303);
       case 'viewing':
         await updateViewing(user, tid, { eyeHeight: String(f.get('eyeHeight') || ''), expires: String(f.get('expires') || ''), spawn: String(f.get('spawn') || ''), intro: String(f.get('intro') || ''), spots: String(f.get('spots') || '') });
+        if (isServiceOwner(user) && t.published && f.get('startTourField') === '1') await setStartTour(user, tid, f.get('startTour') === 'on');
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${t.published ? 'viewingLive' : 'viewing'}#viewing`, 303);
       case 'delete': {
         if (String(f.get('confirm') || '').trim() !== tid) throw new Error(`Type “${tid}” to confirm.`);
@@ -71,6 +73,8 @@ const active = job && (job.status === 'queued' || job.status === 'running');
 const s = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;
 const tj = t.published ? await readTourJson(tid).catch(() => null) : null;
 const spotCount = Array.isArray(tj?.spots) ? tj.spots.length : 0;
+const owner = isServiceOwner(user);
+const startId = owner && t.published ? await startTourId() : null;   // the tour viztus.com opens by itself
 const files = t.published ? await tourFiles(tid).catch(() => []) : [];
 const rooms: { name?: string; id?: string; hidden?: boolean }[] = Array.isArray(tj?.map?.rooms) ? tj.map.rooms : [];
 const hasMap = !!tj?.map?.levels?.length;
@@ -275,6 +279,11 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
             <small>A spot is a ring on the floor where the camera stood. A visitor can snap to it and see the real 360 photo taken there, the view out of the windows too.</small>
             <small>{spotCount ? `This tour has ${spotCount} spots.` : t.published ? 'This tour has no spots yet. They are made the next time it is processed from a 360 video.' : 'Spots are made when a 360 video is processed.'}</small>
           </label>
+          {owner && t.published ? (
+            <label class="z-opt"><input type="hidden" name="startTourField" value="1" /><input type="checkbox" name="startTour" checked={startId === t.id} /><span><b>Start tour of viztus.com</b>
+              <small class="muted">The tour that opens at viztus.com when the address names no tour. One tour at a time: ticking it here takes it from the one that has it now.</small>
+              <small class="muted">{startId === t.id ? 'This tour is the start tour now.' : startId ? `The start tour now is “${startId}”.` : 'No start tour is chosen now, so viztus.com opens its built-in one (hemma).'}</small></span></label>
+          ) : null}
           <label class="z-field">Last day the tour is shown<input class="z-input" type="date" name="expires" value={t.expires ?? ''} /><small>Leave empty for no end. After this day the link only says that the tour is no longer available.</small></label>
           <label class="z-field">Eye height (m)<input class="z-input" type="number" name="eyeHeight" min="1.2" max="2" step="0.05" value={tj?.eyeHeight ?? s.eyeHeight} /></label>
           {t.published ? (

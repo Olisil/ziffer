@@ -2,7 +2,7 @@
 // Viztus Studio home: every tour this person can see, as tiles or as a sortable list.
 import IntusShell from '../../components/IntusShell.astro';
 import { url } from '../../lib/server';
-import { failStaleJobs, importFromStore, isExpired, listTours, requireIntus, STATUS_LABEL, tourLink, toursBucket } from '../../lib/intus';
+import { failStaleJobs, importFromStore, isExpired, listTours, requireIntus, startTourId, STATUS_LABEL, tourLink, toursBucket } from '../../lib/intus';
 import { isServiceOwner } from '../../lib/users';
 
 const user = await requireIntus(Astro);
@@ -10,6 +10,7 @@ if (user instanceof Response) return user;
 const imported = isServiceOwner(user) ? await importFromStore(user).catch(() => 0) : 0;
 await failStaleJobs().catch(() => {});
 const tours = await listTours(user);
+const startId = isServiceOwner(user) ? await startTourId() : null;   // the tour viztus.com opens by itself
 const owner = isServiceOwner(user);
 const deleted = Astro.url.searchParams.get('deleted');
 const tone: Record<string, string> = { ready: 'pro', failed: 'bad', processing: 'live', queued: 'live', draft: '' };
@@ -76,6 +77,7 @@ const COLS: [string, string, string?][] = [
             <header class="z-ov-head">
               <span class="z-ov-mono tour">{t.title.trim().charAt(0).toUpperCase()}</span>
               <span class="z-ov-name"><b>{t.title}</b><span class="muted">{t.subtitle || t.id}</span></span>
+              {startId === t.id ? <span class="z-chip" title="Opens at viztus.com when the address names no tour">Start tour</span> : null}
               {ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}
             </header>
             {/* the list's columns, two to a row so nothing is cut off in a narrow tile */}
@@ -108,7 +110,7 @@ const COLS: [string, string, string?][] = [
             {rows.map(({ t, ended, data }) => (
               <tr data-item data-href={url(`studio/o/${t.id}`)} {...data}>
                 <td><a href={url(`studio/o/${t.id}`)}><b>{t.title}</b>{t.subtitle ? <small class="muted">{t.subtitle}</small> : null}</a></td>
-                <td>{ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}</td>
+                <td>{ended ? <span class="z-chip warn">Ended</span> : <span class:list={['z-chip', tone[t.status]]}>{STATUS_LABEL[t.status]}</span>}{startId === t.id ? <span class="z-chip" style="margin-left:6px" title="Opens at viztus.com when the address names no tour">Start tour</span> : null}</td>
                 <td class="z-col-wide z-mono-sm" data-no-i18n>{t.id}</td>
                 <td class="nowrap">{day(t.created)}</td>
                 <td class="z-col-wide nowrap">{day(t.updated)}</td>

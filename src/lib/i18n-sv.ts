@@ -3,6 +3,12 @@
 export const SV: Record<string, string> = {
   // Viztus Studio: start screen and 360 spots
   'Where will the tour be shown?': 'Var ska visningen visas?',
+  'Start tour of viztus.com': 'Startvisning på viztus.com', 'Start tour': 'Startvisning',
+  'The tour that opens at viztus.com when the address names no tour. One tour at a time: ticking it here takes it from the one that has it now.': 'Visningen som öppnas på viztus.com när adressen inte anger någon visning. En visning i taget: bockar du i här tas den från den som har den nu.',
+  'This tour is the start tour now.': 'Den här visningen är startvisning nu.',
+  'No start tour is chosen now, so viztus.com opens its built-in one (hemma).': 'Ingen startvisning är vald nu, så viztus.com öppnar sin inbyggda (hemma).',
+  'Opens at viztus.com when the address names no tour': 'Öppnas på viztus.com när adressen inte anger någon visning',
+  'Only a published tour can be the start tour of viztus.com.': 'Bara en publicerad visning kan vara startvisning på viztus.com.',
   'Embedded in a page': 'Inbäddad på en sida',
   'The page already shows the name and address. The tour starts with only the button and how to move.': 'Sidan visar redan namn och adress. Visningen startar med bara knappen och hur man rör sig.',
   'On its own': 'Fristående',
@@ -638,6 +644,7 @@ const tr = (s: string) => SV[s] ?? s;
 /** Pattern rules for text with numbers, names and dates. Applied to the whole text, then to each " · " part. */
 export const RULES: [RegExp, (...m: string[]) => string][] = [
   [/^This tour has (\d+) spots\.$/, (_, n) => `Visningen har ${n} punkter.`],
+  [/^The start tour now is “(.+)”\.$/, (_, n) => `Startvisning nu är ”${n}”.`],
   // Viztus Studio
   [/^(\d+) rooms$/, (_, a) => `${a} rum`], [/^(\d+) storeys$/, (_, a) => `${a} våningar`],
   [/^(\d+) storeys?\. Visitors see them as a small map of the home and can click a room to go there\.$/, (_, a) => `${a} ${n(a, 'våning', 'våningar')}. Besökare ser dem som en liten karta över bostaden och kan klicka på ett rum för att gå dit.`],

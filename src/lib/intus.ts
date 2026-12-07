@@ -249,6 +249,29 @@ async function writeTourJson(tourId: string, t: unknown) {
   });
 }
 
+/** The tour viztus.com opens when its address names none: `default` in index.json at the root of the tour store.
+ *  (Without that file the viewer falls back on the one built into the site.) */
+export async function startTourId(): Promise<string | null> {
+  try {
+    const j = await (await toursBucket()?.get('index.json'))?.json<{ default?: unknown }>();
+    return typeof j?.default === 'string' && TOUR_ID_RE.test(j.default) ? j.default : null;
+  } catch { return null; }
+}
+/** Makes this tour the one viztus.com opens by itself (the latest one chosen wins), or, with on = false, takes that from it. */
+export async function setStartTour(admin: User, tourId: string, on: boolean) {
+  if (!isServiceOwner(admin)) throw new Error('Only the service owner chooses the start tour of viztus.com.');
+  const b = toursBucket();
+  if (!b) throw new Error('The tour store is not connected.');
+  const now = await startTourId();
+  if (!on) { if (now === tourId) await b.delete('index.json'); return; }
+  if (now === tourId) return;
+  const t = await getTour(admin, tourId);
+  if (!t?.published) throw new Error('Only a published tour can be the start tour of viztus.com.');
+  await b.put('index.json', JSON.stringify({ default: tourId, since: new Date().toISOString() }, null, 2), {
+    httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'no-cache' },
+  });
+}
+
 /** Changes the visible texts; a published tour gets them in its tour.json right away. */
 export async function updateTour(u: User, tourId: string, f: { title: string; subtitle: string; eyebrow: string; lang: string }) {
   const t = await getTour(u, tourId);
@@ -400,6 +423,7 @@ export async function deleteTour(u: User, tourId: string) {
   if (t.published && !tours) throw new Error('The tour store is not connected, so the published files cannot be removed.');
   let files = 0;
   if (tours) files += await emptyPrefix(tours, `${tourId}/`);
+  if (tours && (await startTourId()) === tourId) await tours.delete('index.json');   // viztus.com goes back to its built-in start tour
   if (ups) {
     for (const up of await listUploads(tourId)) if (up.status === 'uploading' && up.upload_id) await ups.resumeMultipartUpload(up.r2_key, up.upload_id).abort().catch(() => {});
     files += await emptyPrefix(ups, `${tourId}/`);
