@@ -2,12 +2,13 @@
 // The service switcher at the far left of the header ("waffle"): Probe and Viztus Studio.
 // Only drawn for people who have more than one service.
 import { url } from '../lib/server';
+import ServiceMark from './ServiceMark.astro';
 interface Props { current: 'probe' | 'intus' }
 const { current } = Astro.props;
 const services = [
   { key: 'probe', name: 'Probe', text: 'Website and tour statistics', href: url('start?go=probe') },
   { key: 'intus', name: 'Viztus Studio', text: 'Make and manage virtual tours', href: url('start?go=studio') },
-];
+] as const;
 ---
 <details class="z-waffle">
   <summary aria-label="Switch service" title="Switch service">
@@ -19,7 +20,7 @@ const services = [
     <div class="z-menu-label">Nassau services</div>
     {services.map((s) => (
       <a href={s.href} role="menuitem" aria-current={s.key === current ? 'true' : undefined}>
-        <span class={`z-waffle-mark ${s.key}`} aria-hidden="true">{s.key === 'probe' ? 'P' : 'I'}</span>
+        <ServiceMark service={s.key} />
         <span><b>{s.name}</b><small class="muted">{s.text}</small></span>
       </a>
     ))}

@@ -1,0 +1,10 @@
+---
+// A Nassau service's symbol on a tile: in the service switcher and on the page where people choose a service.
+import { LOGO_H, SYMBOL_PATHS, SYMBOL_W, VIZTUS_SYMBOL_H, VIZTUS_SYMBOL_PATH, VIZTUS_SYMBOL_W } from '../lib/logo';
+interface Props { service: 'probe' | 'intus'; big?: boolean }
+const { service, big = false } = Astro.props;
+const [w, h, paths] = service === 'probe' ? [SYMBOL_W, LOGO_H, SYMBOL_PATHS] as const : [VIZTUS_SYMBOL_W, VIZTUS_SYMBOL_H, [VIZTUS_SYMBOL_PATH]] as const;
+---
+<span class:list={['z-waffle-mark', service, { big }]} aria-hidden="true">
+  <svg viewBox={`0 0 ${w} ${h}`} fill="currentColor">{paths.map((d) => <path d={d} />)}</svg>
+</span>

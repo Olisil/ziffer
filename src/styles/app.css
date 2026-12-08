@@ -1120,10 +1120,12 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .z-waffle-menu a[aria-current='true'] { background: color-mix(in srgb, var(--_theme---accent) 10%, transparent); }
 .z-waffle-menu b { display: block; font-size: 13.5px; font-weight: 600; }
 .z-waffle-menu small { display: block; font-size: 12px; }
-.z-waffle-mark { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; font-family: 'Hubot Sans', Inter, sans-serif; font-weight: 700; font-size: 16px; color: #fff; }
+.z-waffle-mark { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; color: #fff; }
+.z-waffle-mark svg { display: block; width: 56%; }
+.z-waffle-mark.intus svg { width: 75%; }
 .z-waffle-mark.probe { background: var(--_theme---text); color: var(--_theme---background); }
-.z-waffle-mark.intus { background: linear-gradient(135deg, #3b5bfd, #1fb5c4); }
-.z-waffle-mark.big { width: 52px; height: 52px; border-radius: 14px; font-size: 24px; }
+.z-waffle-mark.intus { background: #5a3ff2; }
+.z-waffle-mark.big { width: 52px; height: 52px; border-radius: 14px; }
 .z-waffle-inline { vertical-align: -2px; }
 .z-start { max-width: 860px; margin: 0 auto; padding-top: 56px; }
 .z-start .z-h1 { margin-bottom: 28px; }

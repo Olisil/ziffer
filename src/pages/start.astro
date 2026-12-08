@@ -3,6 +3,7 @@
 // The choice is remembered for the browser session, so the Probe logo keeps leading to Probe.
 import App from '../layouts/App.astro';
 import Logo from '../components/Logo.astro';
+import ServiceMark from '../components/ServiceMark.astro';
 import { hasIntus } from '../lib/intus';
 import { url } from '../lib/server';
 import { me } from '../lib/users';
@@ -32,13 +33,13 @@ const first = (u.name || u.email || '').split(/[\s@]/)[0];
     <h1 class="z-h1">Where do you want to go?</h1>
     <div class="z-start-grid">
       <a class="z-start-card intus" href={url('start?go=studio')}>
-        <span class="z-waffle-mark intus big" aria-hidden="true">I</span>
+        <ServiceMark service="intus" big />
         <b>Viztus Studio</b>
         <span class="muted">Make virtual tours from 360 video, manage rooms, texts and links.</span>
         <span class="z-btn z-btn-primary">Open Viztus Studio</span>
       </a>
       <a class="z-start-card probe" href={url('start?go=probe')}>
-        <span class="z-waffle-mark probe big" aria-hidden="true">P</span>
+        <ServiceMark service="probe" big />
         <b>Probe</b>
         <span class="muted">Statistics for websites and tours: visitors, heatmaps, sessions and audits.</span>
         <span class="z-btn z-btn-secondary">Open Probe</span>
