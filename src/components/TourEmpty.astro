@@ -8,7 +8,7 @@ const { envId, canEdit } = Astro.props;
   <span class="z-chip">Virtual tour environment</span>
   <h2 style="font-size:20px">No tour visits yet</h2>
   <p class="muted" style="margin:0;max-width:640px">
-    Visits show up here as soon as the tour viewer sends them to Probe. Settings has the line to add to the viewer, and a way to bring in earlier visits from Viztus statistics.
+    Open a tour in Viztus Studio and choose this environment under “Statistics in Probe”. Its visits then show up here.
   </p>
   {canEdit && <a class="z-btn z-btn-primary" href={url(`e/${envId}/settings`)}>Connect the tour viewer</a>}
 </section>

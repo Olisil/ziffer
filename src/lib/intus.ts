@@ -181,6 +181,8 @@ export type Tour = {
   published: number; imported: number; created: number; updated: number;
   /** The last day the tour is shown (YYYY-MM-DD), or null for no end. */
   expires: string | null;
+  /** The Probe environment its visits are kept in, or null for the viewer's own (see lib/tour-env.ts). */
+  stats_env: string | null;
 };
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Today's date where the tours are made (Sweden), as YYYY-MM-DD. */
@@ -465,9 +467,9 @@ export async function cloneTour(u: User, tourId: string, f: { name: string; titl
   const b = toursBucket();
   const files = !!(t.published && b);
   // With files to copy the copy starts as a draft; copyStep publishes it when the last file is in place.
-  await db().prepare(`INSERT INTO intus_tours (id, owner_id, company, title, subtitle, eyebrow, lang, status, version_id, settings, published, imported, created, updated)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
-    .bind(nid, t.owner_id, t.company, title, t.subtitle, t.eyebrow, t.lang, files || !t.published ? 'draft' : 'ready', t.version_id, t.settings, files ? 0 : t.published, now, now).run();
+  await db().prepare(`INSERT INTO intus_tours (id, owner_id, company, title, subtitle, eyebrow, lang, status, version_id, settings, published, imported, created, updated, stats_env)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`)
+    .bind(nid, t.owner_id, t.company, title, t.subtitle, t.eyebrow, t.lang, files || !t.published ? 'draft' : 'ready', t.version_id, t.settings, files ? 0 : t.published, now, now, t.stats_env).run();
   let copying = false;
   if (files) {
     await b!.put(copyMark(nid), JSON.stringify({ from: tourId, title }));

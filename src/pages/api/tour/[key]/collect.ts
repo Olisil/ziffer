@@ -5,6 +5,7 @@ import { admitSession } from '../../../../lib/plans';
 import { visitorOf } from '../../../../lib/relay';
 import { db } from '../../../../lib/server';
 import { envForKey, originAllowed } from '../../../../lib/site-env';
+import { envForVisit } from '../../../../lib/tour-env';
 import { SID_RE, TOUR_RE } from '../../../../lib/tours';
 
 const MAX_BODY = 120_000;
@@ -15,10 +16,10 @@ export const OPTIONS: APIRoute = ({ request }) => new Response(null, { status: 2
 export const POST: APIRoute = async ({ request, params }) => {
   const origin = request.headers.get('Origin');
   const cors = corsFor(origin);
-  const env = await envForKey(String(params.key || ''));
-  if (!env || env.kind !== 'tour') return new Response('unknown key', { status: 404, headers: cors });
+  const named = await envForKey(String(params.key || ''));
+  if (!named || named.kind !== 'tour') return new Response('unknown key', { status: 404, headers: cors });
   // With a domain set, only the viewer on that site may send visits.
-  if (env.domain && !originAllowed(origin, env.domain)) return new Response('forbidden', { status: 403, headers: cors });
+  if (named.domain && !originAllowed(origin, named.domain)) return new Response('forbidden', { status: 403, headers: cors });
   const text = await request.text();
   if (text.length > MAX_BODY) return new Response('too big', { status: 413, headers: cors });
   let d: any;
@@ -31,6 +32,8 @@ export const POST: APIRoute = async ({ request, params }) => {
   const { country } = visitorOf(request);
   const { tour, sid } = d;
   delete d.tour; delete d.sid;
+  // A tour can have an environment of its own, chosen in Viztus Studio.
+  const env = await envForVisit(named, origin, tour, sid);
   if (!(await admitSession(env.project_id, 'tour_visits', sid))) return new Response(null, { status: 204, headers: cors });
   await db().prepare(`INSERT INTO tour_visits (sid, env_id, tour, started, updated, dur, device, country, data)
       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)

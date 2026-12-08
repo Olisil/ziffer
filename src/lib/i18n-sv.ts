@@ -1,6 +1,16 @@
 // Swedish UI text. Keys are the English text exactly as rendered (whitespace collapsed).
 // Dynamic text (numbers, names, dates) is handled by RULES below; anything not found stays in English.
 export const SV: Record<string, string> = {
+  // Viztus Studio: where a tour’s visits are kept
+  'Statistics in Probe': 'Statistik i Probe', 'Open the statistics': 'Öppna statistiken',
+  'Choose the environment in Probe where this tour’s visits are kept, for example one for each broker.': 'Välj i vilken miljö i Probe visningens besök sparas, till exempel en för varje mäklare.',
+  'Standard (shared by all tours)': 'Standard (gemensam för alla visningar)', 'An environment you can’t change': 'En miljö du inte kan ändra',
+  'Move earlier visits too': 'Flytta med tidigare besök',
+  'Moves the visits this tour already has to the environment you choose. Otherwise they stay where they are.': 'Flyttar besöken som visningen redan har till miljön du väljer. Annars ligger de kvar där de är.',
+  'You have no virtual tour environment in Probe yet. Add one to a project in Probe and it can be chosen here.': 'Du har ingen miljö för virtuella visningar i Probe än. Lägg till en i ett projekt i Probe så går den att välja här.',
+  'Saved. New visits are kept in the chosen environment.': 'Sparat. Nya besök sparas i den valda miljön.',
+  'Saved. The earlier visits have been moved, and new ones follow.': 'Sparat. De tidigare besöken är flyttade, och nya följer efter.',
+  'Choose one of your virtual tour environments in Probe.': 'Välj en av dina miljöer för virtuella visningar i Probe.',
   // Viztus Studio: start screen and 360 spots
   'Where will the tour be shown?': 'Var ska visningen visas?',
   'Start tour of viztus.com': 'Startvisning på viztus.com', 'Start tour': 'Startvisning',
@@ -293,7 +303,7 @@ export const SV: Record<string, string> = {
   'Bars': 'Staplar', 'Line': 'Linje', 'Chart type': 'Diagramtyp',
   // Virtual tours
   'Visits': 'Besök', 'Floor plan': 'Planritning', 'Tours': 'Visningar', 'No tour visits yet': 'Inga besök i visningen än',
-  'Visits show up here as soon as the tour viewer sends them to Probe. Settings has the line to add to the viewer, and a way to bring in earlier visits from Viztus statistics.': 'Besök visas här så snart visningen skickar dem till Probe. Under Inställningar finns raden som läggs till i visningen, och ett sätt att hämta in tidigare besök från Viztus-statistiken.',
+  'Open a tour in Viztus Studio and choose this environment under “Statistics in Probe”. Its visits then show up here.': 'Öppna en visning i Viztus Studio och välj den här miljön under ”Statistik i Probe”. Då visas besöken här.',
   'Connect the tour viewer': 'Koppla visningen', 'Connect the tour viewer in Settings, or bring in earlier visits from Viztus statistics.': 'Koppla visningen under Inställningar, eller hämta in tidigare besök från Viztus-statistiken.',
   'Median time': 'Mediantid', 'Rooms per visit': 'Rum per besök', 'On mobile': 'På mobil', 'Rooms': 'Rum', 'Time': 'Tid', 'Avg. time': 'Snittid',
   'Visits of five seconds or more': 'Besök på fem sekunder eller mer', 'Half of the visits were longer than this': 'Hälften av besöken var längre än så',
@@ -306,7 +316,7 @@ export const SV: Record<string, string> = {
   'This tour has no floor plan yet, so the heat is shown without walls. Add rooms in Viztus Studio and they appear here.': 'Visningen har ingen planritning än, så värmen visas utan väggar. Lägg till rum i Viztus Studio så dyker de upp här.',
   'Add the tour files address in Settings to see walls, room names and the plan drawing behind the heat.': 'Ange adressen till visningens filer under Inställningar för att se väggar, rumsnamn och planritningen bakom värmen.',
   'No visits have arrived yet.': 'Inga besök har kommit in än.',
-  'The Viztus viewer sends each visit to the address in this line. Put it in the head of the viewer page; several addresses can be listed with a space between them.': 'Viztus-visningen skickar varje besök till adressen i den här raden. Lägg den i head på visningssidan; flera adresser kan anges med mellanslag emellan.',
+  'Tours made in Viztus Studio need no code: open the tour there and choose this environment under “Statistics in Probe”. The line below is for a viewer on a site of your own; put it in the head of its page.': 'Visningar gjorda i Viztus Studio behöver ingen kod: öppna visningen där och välj den här miljön under ”Statistik i Probe”. Raden nedan är för en visning på en egen sajt; lägg den i head på sidan.',
   'The key isn’t a secret: it only lets the viewer add visits, never read them. Set a domain below and only the viewer on that site can send.': 'Nyckeln är ingen hemlighet: den låter bara visningen lägga till besök, aldrig läsa dem. Ange en domän nedan så kan bara visningen på den sajten skicka.',
   'Bring in earlier visits': 'Hämta in tidigare besök', 'From Viztus statistics': 'Från Viztus-statistiken', 'Bring in visits': 'Hämta besök', 'Viztus statistics address': 'Adress till Viztus-statistiken', 'Password': 'Lösenord',
   'Sign in with your Viztus statistics account and Probe copies the visits of every tour you can see there. The password is used for this one sign-in and is not stored. Visits already here are left as they are, so it’s safe to run again.': 'Logga in med ditt konto för Viztus-statistiken så kopierar Probe besöken för alla visningar du ser där. Lösenordet används bara för den här inloggningen och sparas inte. Besök som redan finns här lämnas orörda, så det går bra att köra igen.',

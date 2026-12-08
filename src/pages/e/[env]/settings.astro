@@ -97,7 +97,7 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
         {tourLast?.last
           ? <p class="z-claim ok"><span class="z-st pass"></span>Receiving visits. The latest arrived {fmt.date(tourLast.last)} {fmt.time(tourLast.last)}; {fmt.int(tourLast.n)} are stored.</p>
           : <p class="z-claim"><span class="z-st warn"></span>No visits have arrived yet.</p>}
-        <p class="muted" style="margin:0;font-size:13px">The Viztus viewer sends each visit to the address in this line. Put it in the head of the viewer page; several addresses can be listed with a space between them.</p>
+        <p class="muted" style="margin:0;font-size:13px">Tours made in Viztus Studio need no code: open the tour there and choose this environment under “Statistics in Probe”. The line below is for a viewer on a site of your own; put it in the head of its page.</p>
         <pre class="z-code" data-no-i18n><code>{tourMeta}</code></pre>
         <p class="muted" style="margin:0;font-size:13px">The key isn’t a secret: it only lets the viewer add visits, never read them. Set a domain below and only the viewer on that site can send.</p>
       </section>

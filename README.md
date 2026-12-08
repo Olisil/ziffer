@@ -24,6 +24,7 @@ People with Viztus choose between **Viztus Studio** and **Probe** after signing 
 - **Who has it:** the service owner always. Others get it under **Admin → People & plans → (person) → Viztus**, where company, country, graphic profile and the Spirula versions they may use are set too. People in the same company see each other's tours.
 - **Spirula versions:** **Admin → Viztus**. Each version is a worker image (`ghcr.io/olisil/intus-worker:spirula-<tag>`) and, on the GPU cloud, an endpoint. *testing* versions are only offered to the owner and to people who have been given them.
 - **Tours:** made before Viztus Studio (with intus studio) appear automatically for the service owner, read from the tour store.
+- **Statistics:** the viewer sends every visit to one Probe environment (`intus-stats` in its page). On a tour’s page, **Statistics in Probe** gives it an environment of its own; `/api/tour/<key>/collect` then keeps its visits there (`src/lib/tour-env.ts`).
 - **Processing:** a new tour gets its videos/photos uploaded in 32 MB parts to the EU upload store, then a job is queued. A GPU worker (the `worker/` folder in the Viztus repo) claims it through `/app/api/intus-worker/*`, runs Spirula and `publish_tour.py`, and writes the tour files into the tour store. Processing an existing tour again keeps its rooms (they come from its current `tour.json`).
 
 ### Setup on Cloudflare (probe-app)
