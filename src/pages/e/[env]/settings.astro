@@ -11,6 +11,7 @@ import { bucket } from '../../../lib/snapshots';
 import { CLAIM_DAYS, conflictMessage, domainConflict, type Conflict } from '../../../lib/claims';
 import { fmt } from '../../../lib/page';
 import { cleanBase } from '../../../lib/tours';
+import { addTour, myTours, removeTour, toursIn } from '../../../lib/tour-env';
 
 const ctx = await loadEnvPage(Astro);
 if (ctx instanceof Response) return ctx;
@@ -22,7 +23,15 @@ let conflict: Conflict | null = null;
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const action = String(form.get('action'));
-  if (action === 'update') {
+  if (action === 'addTour' && env.kind === 'tour') {
+    try {
+      const r = await addTour(ctx.user, env.id, String(form.get('tour') || ''), form.get('move') === 'on');
+      return Astro.redirect(`${url(`e/${env.id}/settings`)}?tourAdded=${r.moved ? 'moved' : '1'}#tours`);
+    } catch (e: any) { error = e.message; }
+  } else if (action === 'removeTour' && env.kind === 'tour') {
+    await removeTour(env.id, String(form.get('tour') || ''));
+    return Astro.redirect(`${url(`e/${env.id}/settings`)}?tourRemoved=1#tours`);
+  } else if (action === 'update') {
     const name = String(form.get('name') || '').trim().slice(0, 80);
     const domainRaw = String(form.get('domain') || '').trim();
     const domain = domainRaw ? cleanDomain(domainRaw) : null;
@@ -58,6 +67,9 @@ if (Astro.request.method === 'POST') {
   }
 }
 if (Astro.url.searchParams.get('saved')) notice = 'saved';
+const added = Astro.url.searchParams.get('tourAdded'), removed = Astro.url.searchParams.get('tourRemoved');
+const here = env.kind === 'tour' ? await toursIn(env.id) : [];
+const mine = env.kind === 'tour' && canEdit ? (await myTours(ctx.user)).filter((t) => t.stats_env !== env.id) : [];
 const tourLast = env.kind === 'tour' ? await db().prepare('SELECT MAX(updated) AS last, COUNT(*) AS n FROM tour_visits WHERE env_id = ?').bind(env.id).first<{ last: number | null; n: number }>() : null;
 const tourEndpoint = new URL(url(`api/tour/${env.site_key}`), appOrigin(Astro.request)).href;
 const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
@@ -92,12 +104,42 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
     )}
 
     {env.kind === 'tour' && (
+      <section class="z-card" id="tours">
+        <div class="z-card-head"><span class="z-card-title">Tours</span><span class="z-card-hint">From Viztus Studio</span></div>
+        {added && <p class="z-claim ok" role="status"><span class="z-st pass"></span>{added === 'moved' ? 'Added. Its earlier visits have been moved here, and new ones follow.' : 'Added. New visits are kept here.'}</p>}
+        {removed && <p class="z-claim" role="status"><span class="z-st warn"></span>Removed. New visits go to the shared statistics again; those already here stay.</p>}
+        <p class="muted" style="margin:0;font-size:13px">The tours whose visits are kept in this environment. A tour can be in one environment at a time.</p>
+        {here.length ? (
+          <div>{here.map((t) => (
+            <div class="z-list-row">
+              <span class="grow"><b data-no-i18n>{t.title}</b> <span class="muted" data-no-i18n>{t.subtitle || `?t=${t.id}`}</span></span>
+              <a class="z-link" href={`${url(`e/${env.id}`)}?t=${encodeURIComponent(t.id)}`}>Statistics</a>
+              {canEdit && <form method="post" style="margin:0"><input type="hidden" name="action" value="removeTour" /><input type="hidden" name="tour" value={t.id} /><button class="z-btn z-btn-secondary" type="submit">Remove</button></form>}
+            </div>))}</div>
+        ) : <p class="muted" style="margin:0;font-size:13px">No tours here yet.</p>}
+        {canEdit && (mine.length ? (
+          <form method="post" class="z-form" style="margin-top:6px">
+            <input type="hidden" name="action" value="addTour" />
+            <label class="z-field">Add a tour
+              <select class="z-select" name="tour" required>
+                <option value="" selected disabled>Choose a tour</option>
+                {mine.map((t) => <option value={t.id}>{t.title}{t.subtitle ? ` · ${t.subtitle}` : ''}{t.env_name ? ` (moves from ${t.project_name} · ${t.env_name})` : ''}</option>)}
+              </select>
+            </label>
+            <label class="z-opt"><input type="checkbox" name="move" /><span><b>Bring its earlier visits too</b><small class="muted">Moves the visits the tour already has to this environment. Otherwise they stay where they are.</small></span></label>
+            <div><button class="z-btn z-btn-primary" type="submit">Add tour</button></div>
+          </form>
+        ) : <p class="muted" style="margin:0;font-size:13px">You have no other tours in Viztus Studio to add.</p>)}
+      </section>
+    )}
+
+    {env.kind === 'tour' && (
       <section class="z-card">
         <div class="z-card-head"><span class="z-card-title">Connect the tour viewer</span><span class="z-card-hint">Site key {env.site_key}</span></div>
         {tourLast?.last
           ? <p class="z-claim ok"><span class="z-st pass"></span>Receiving visits. The latest arrived {fmt.date(tourLast.last)} {fmt.time(tourLast.last)}; {fmt.int(tourLast.n)} are stored.</p>
           : <p class="z-claim"><span class="z-st warn"></span>No visits have arrived yet.</p>}
-        <p class="muted" style="margin:0;font-size:13px">Tours made in Viztus Studio need no code: open the tour there and choose this environment under “Statistics in Probe”. The line below is for a viewer on a site of your own; put it in the head of its page.</p>
+        <p class="muted" style="margin:0;font-size:13px">Tours made in Viztus Studio need no code: add them under Tours below. The line below is for a viewer on a site of your own; put it in the head of its page.</p>
         <pre class="z-code" data-no-i18n><code>{tourMeta}</code></pre>
         <p class="muted" style="margin:0;font-size:13px">The key isn’t a secret: it only lets the viewer add visits, never read them. Set a domain below and only the viewer on that site can send.</p>
       </section>

@@ -7,7 +7,7 @@ import {
   cancelJob, cleanSettings, cloneTour, copyingFrom, DEFAULT_SETTINGS, deleteTour, failStaleJobs, getTour, isExpired, isSplatFile, jobsOf, listPreviews, listUploads, QUALITY, readTourJson,
   requireIntus, setStartTour, settingsOf, startJob, startTourId, STATUS_LABEL, STEPS, tourFiles, tourLink, toursBucket, updateTour, updateViewing, UPS, uploadsBucket, versionsFor,
 } from '../../../lib/intus';
-import { setTourEnv, tourEnvsFor } from '../../../lib/tour-env';
+import { statsEnvOf } from '../../../lib/tour-env';
 import { isServiceOwner } from '../../../lib/users';
 
 const user = await requireIntus(Astro);
@@ -23,7 +23,6 @@ let notice = Astro.url.searchParams.get('new') ? 'Tour created. Upload the 360 v
 const DONE: Record<string, string> = {
   texts: 'Saved.', textsLive: 'Saved. The published tour shows the new texts now.',
   process: 'Processing started. You can leave this page; the tour is published when it is done.', cancel: 'Processing cancelled.',
-  stats: 'Saved. New visits are kept in the chosen environment.', statsMoved: 'Saved. The earlier visits have been moved, and new ones follow.',
   viewing: 'Saved.', viewingLive: 'Saved. The published tour follows the new settings now.',
 };
 const nomap = Astro.url.searchParams.get('done') === 'nomap';
@@ -54,11 +53,6 @@ if (Astro.request.method === 'POST') {
         await updateViewing(user, tid, { eyeHeight: String(f.get('eyeHeight') || ''), expires: String(f.get('expires') || ''), spawn: String(f.get('spawn') || ''), intro: String(f.get('intro') || ''), spots: String(f.get('spots') || '') });
         if (isServiceOwner(user) && t.published && f.get('startTourField') === '1') await setStartTour(user, tid, f.get('startTour') === 'on');
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${t.published ? 'viewingLive' : 'viewing'}#viewing`, 303);
-      case 'stats': {
-        const to = String(f.get('env') || '');
-        const moved = to === 'keep' ? 0 : await setTourEnv(user, tid, to, f.get('move') === 'on');
-        return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${moved ? 'statsMoved' : 'stats'}#stats`, 303);
-      }
       case 'delete': {
         if (String(f.get('confirm') || '').trim() !== tid) throw new Error(`Type “${tid}” to confirm.`);
         const d = await deleteTour(user, tid);
@@ -87,8 +81,7 @@ const files = t.published ? await tourFiles(tid).catch(() => []) : [];
 const rooms: { name?: string; id?: string; hidden?: boolean }[] = Array.isArray(tj?.map?.rooms) ? tj.map.rooms : [];
 const hasMap = !!tj?.map?.levels?.length;
 const storeys = hasMap ? tj.map.levels.length : 0;
-const statEnvs = await tourEnvsFor(user);
-const statEnv = statEnvs.find((e) => e.id === t!.stats_env);
+const statEnv = await statsEnvOf(t.id);
 const expired = isExpired(t);
 const viewerEdit = `${tourLink(t.id)}&edit`;
 const startRoom = rooms.find((r) => r.id === tj?.map?.startRoom)?.name;
@@ -310,22 +303,10 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
 
       {/* ---------------- statistics ---------------- */}
       <section class="z-card" id="stats">
-        <div class="z-card-head"><span class="z-card-title">Statistics in Probe</span>{statEnv && <a class="z-link" href={`${url(`e/${statEnv.id}`)}?t=${encodeURIComponent(t.id)}`}>Open the statistics</a>}</div>
-        <p class="muted z-card-sub">Choose the environment in Probe where this tour’s visits are kept, for example one for each broker.</p>
-        {statEnvs.length || t.stats_env ? (
-          <form method="post" class="z-form">
-            <input type="hidden" name="action" value="stats" />
-            <label class="z-field">Environment
-              <select class="z-select" name="env">
-                <option value="" selected={!t.stats_env}>Standard (shared by all tours)</option>
-                {t.stats_env && !statEnv ? <option value="keep" selected>An environment you can’t change</option> : null}
-                {statEnvs.map((e) => <option value={e.id} selected={e.id === t!.stats_env} data-no-i18n>{e.project} · {e.name}</option>)}
-              </select>
-            </label>
-            <label class="z-opt"><input type="checkbox" name="move" /><span><b>Move earlier visits too</b><small class="muted">Moves the visits this tour already has to the environment you choose. Otherwise they stay where they are.</small></span></label>
-            <div><button class="z-btn z-btn-secondary" type="submit">Save</button></div>
-          </form>
-        ) : <p class="muted">You have no virtual tour environment in Probe yet. Add one to a project in Probe and it can be chosen here.</p>}
+        <div class="z-card-head"><span class="z-card-title">Statistics in Probe</span><a class="z-link" href={statEnv ? `${url(`e/${statEnv.id}`)}?t=${encodeURIComponent(t.id)}` : url('')}>{statEnv ? 'Open the statistics' : 'Open Probe'}</a></div>
+        {statEnv
+          ? <p class="muted z-card-sub">Visits are kept in <b data-no-i18n>{statEnv.project} · {statEnv.name}</b>. Change that in Probe, under the environment’s settings.</p>
+          : <p class="muted z-card-sub">Visits are kept in the shared statistics for all tours. To follow this tour on its own, add it to a virtual tour environment in Probe, under the environment’s settings.</p>}
       </section>
 
       {/* ---------------- copy ---------------- */}
