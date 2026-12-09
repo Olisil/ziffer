@@ -6,6 +6,8 @@
   w.__ziffer = 1;
   var api = new URL('api/collect', s.src).href;
   var q = [], pv = null, recent = [], firstPv = true, sid;
+  // The browser's time zone name (for example Europe/Stockholm). Only used to work out the visitor's country; it is not stored.
+  function zone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
   function rid() { var a = new Uint8Array(12); (w.crypto || w.msCrypto).getRandomValues(a); for (var o = '', i = 0; i < a.length; i++) o += ('0' + a[i].toString(16)).slice(-2); return o; }
   try { sid = sessionStorage.getItem('zf_sid'); if (!sid) { sid = rid(); sessionStorage.setItem('zf_sid', sid); } } catch (e) { sid = rid(); }
   function dims() { var e = d.documentElement, b = d.body || e; return { vw: w.innerWidth, vh: w.innerHeight, dw: Math.max(e.scrollWidth, b.scrollWidth), dh: Math.max(e.scrollHeight, b.scrollHeight) }; }
@@ -21,7 +23,7 @@
     var g = dims(), now = Date.now();
     pv = { id: rid(), path: location.pathname, vis: 0, since: d.visibilityState === 'visible' ? now : 0, scroll: 0 };
     // Query strings and hashes are dropped on purpose — they often carry personal data.
-    q.push({ t: 'pv', id: pv.id, p: pv.path, ti: d.title.slice(0, 140), r: firstPv ? refHost() : '', u: firstPv ? aiSrc() : '', f: firstPv ? 1 : 0, vw: g.vw, vh: g.vh, dw: g.dw, dh: g.dh, ts: now });
+    q.push({ t: 'pv', id: pv.id, p: pv.path, ti: d.title.slice(0, 140), r: firstPv ? refHost() : '', u: firstPv ? aiSrc() : '', f: firstPv ? 1 : 0, tz: firstPv ? zone() : '', vw: g.vw, vh: g.vh, dw: g.dw, dh: g.dh, ts: now });
     firstPv = false;
     onScroll(); flush();
     whenSettled(maybeSnapshot);

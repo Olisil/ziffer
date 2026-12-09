@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { admitSession } from '../../lib/plans';
-import { visitorOf } from '../../lib/relay';
+import { countryOf, visitorOf } from '../../lib/relay';
 import { APP_HOME, db } from '../../lib/server';
 import { confirmClaim, envForKey, originAllowed, pathOf, str } from '../../lib/site-env';
 import { browserOf, osOf } from '../../lib/ua';
@@ -56,7 +56,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
 
   const now = Date.now();
-  const { ip, country } = visitorOf(request);
+  const { ip } = visitorOf(request);
+  // The tracker sends the browser's time zone with a visit's first page view; it helps place the visit in a country and is not stored.
+  const country = countryOf(request, body.ev.find((e: any) => e && e.t === 'pv' && typeof e.tz === 'string' && e.tz)?.tz);
   const ua = request.headers.get('User-Agent') || '';
   // AI agents browsing for someone are noted on their own, never as people: no visitor count, clicks or heatmap data.
   const agent = agentOf(ua);

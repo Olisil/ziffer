@@ -9,6 +9,7 @@
 // The EU deployment never sets PROBE_RELAY; it only checks the key to trust the visitor details sent along.
 import { env } from 'cloudflare:workers';
 import { BASE } from './server';
+import { tzCountry } from './tz-country';
 
 const UPSTREAM = 'https://probe-app.oliver-44b.workers.dev';
 const KEY_HEADER = 'x-probe-relay-key';
@@ -33,6 +34,15 @@ export function visitorOf(req: Request) {
     ip: req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() || '',
     country: (((req as any).cf?.country as string | undefined) || req.headers.get('CF-IPCountry') || '').slice(0, 2) || null,
   };
+}
+
+/**
+ * The visitor's country. A visit that comes straight to this deployment gets it from the network edge. A visit handed on
+ * by the public deployment does not: that side reports the country of its own servers (US) for everyone, so there the
+ * browser's time zone decides instead, and no country is better than a wrong one.
+ */
+export function countryOf(req: Request, tz: unknown): string | null {
+  return relayed(req) ? tzCountry(tz) : visitorOf(req).country ?? tzCountry(tz);
 }
 
 /** Should this request be handed on? The data export stays here, so the EU side can still fetch what arrived before the switch. */

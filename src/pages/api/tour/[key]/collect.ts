@@ -2,7 +2,7 @@
 // <meta name="intus-stats" content="…/app/api/tour/<site key>"> and posts to …/collect every 15 s and on leaving.
 import type { APIRoute } from 'astro';
 import { admitSession } from '../../../../lib/plans';
-import { visitorOf } from '../../../../lib/relay';
+import { countryOf } from '../../../../lib/relay';
 import { db } from '../../../../lib/server';
 import { envForKey, originAllowed } from '../../../../lib/site-env';
 import { envForVisit } from '../../../../lib/tour-env';
@@ -29,7 +29,8 @@ export const POST: APIRoute = async ({ request, params }) => {
   const started = Number.isFinite(d.started) ? Math.min(now, Math.max(now - 864e5, d.started)) : now;
   const dur = Math.max(0, Math.min(86400, Number(d.dur) || 0));
   const device = d.device === 'touch' ? 'touch' : 'desktop';
-  const { country } = visitorOf(request);
+  const country = countryOf(request, d.tz);
+  delete d.tz; // only used for the country, never stored
   const { tour, sid } = d;
   delete d.tour; delete d.sid;
   // A tour can have an environment of its own, chosen in Viztus Studio.
