@@ -5,8 +5,17 @@ import { db } from '../../../lib/server';
 
 const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
+// The environment's domain is stored without www. Some sites live only at www (viztus.com is the tour viewer, the
+// website is www.viztus.com), so when the snippet isn't at the bare domain, www is looked at too.
 async function scanHtml(domain: string, key: string) {
-  const target = `https://${domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/`;
+  const host = domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const bare = await scanUrl(`https://${host}/`, key);
+  if (bare.keyMatches || host.startsWith('www.')) return bare;
+  const www = await scanUrl(`https://www.${host}/`, key);
+  return www.found ? www : bare;
+}
+
+async function scanUrl(target: string, key: string) {
   try {
     const res = await fetch(target, { redirect: 'follow', headers: { 'user-agent': 'ProbeInstallCheck/1.0 (+https://probe.nassau.se)', accept: 'text/html' }, signal: AbortSignal.timeout(8000) });
     const html = (await res.text()).slice(0, 3_000_000);
