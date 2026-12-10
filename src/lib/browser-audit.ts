@@ -194,6 +194,7 @@ const SERVICES: Svc[] = [
   { id: 'youtube', name: 'YouTube video', kind: 'Embedded video', needs: 'yes', host: /(^|\.)youtube\.com\/(embed|iframe_api|youtubei|s\/player)/, cookie: /^VISITOR_INFO1_LIVE$|^YSC$|^VISITOR_PRIVACY_METADATA$/, note: '' },
   { id: 'vimeo', name: 'Vimeo video', kind: 'Embedded video', needs: 'yes', host: /player\.vimeo\.com/, cookie: /^vuid$/, note: '' },
   { id: 'intercom', name: 'Intercom chat', kind: 'Chat', needs: 'yes', host: /widget\.intercom\.io|(^|\.)intercomcdn\.com/, cookie: /^intercom-/, note: '' },
+  { id: 'clerk', name: 'Sign-in (Clerk)', kind: 'Sign-in', needs: 'no', cookie: /^__client_uat|^__session|^__clerk|^__refresh_|^clerk_active_context$/, note: 'Only tells the site whether someone is signed in. Needed for sign-in, so no consent is required.' },
   { id: 'gtm', name: 'Google Tag Manager', kind: 'Tag manager', needs: 'no', host: /googletagmanager\.com\/gtm\.js/, note: 'Only a container. What counts is what it loads, shown in the other rows.' },
   { id: 'yt-nocookie', name: 'YouTube video (privacy mode)', kind: 'Embedded video', needs: 'advise', host: /youtube-nocookie\.com/, note: 'No cookie until play, but the visitor’s IP address goes to Google. Load the video on click.' },
   { id: 'gfonts', name: 'Google Fonts', kind: 'Fonts', needs: 'advise', host: /fonts\.googleapis\.com|fonts\.gstatic\.com/, note: 'The visitor’s IP address goes to Google on every page view. Host the fonts on the site itself.' },
