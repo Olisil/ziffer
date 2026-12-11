@@ -115,6 +115,8 @@ export type Quality = keyof typeof QUALITY;
 export type Settings = {
   quality: Quality; removePeople: boolean; removeText: string; fps: number; adaptive: boolean; skipBlurry: boolean;
   depth: boolean; floaters: 'off' | 'mild' | 'moderate'; lite: number; crop: number; eyeHeight: number; start: string; end: string; maxMb?: number; thin?: 'adaptive' | 'uniform'; liteMax?: number;
+  /** Real height of the camera above the floor in metres, for an ordinary film (no motion sensor, so the scale is unknown). Empty = unknown. */
+  cameraHeight?: number;
   // the choices intus studio had under Advanced
   up: Up; collision: boolean; freshRooms: boolean; maxSize: number;
   /** Start screen of the viewer: 'minimal' for a tour embedded in a page that already shows name and address, 'full' stand-alone. */
@@ -163,6 +165,7 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     intro: s('intro') === 'minimal' ? 'minimal' : s('intro') === 'full' ? 'full' : d.intro,
     spots: bool('spots'),
     makeSpots: bool('makeSpots'),
+    ...(s('cameraHeight').trim() !== '' && Number.isFinite(Number(s('cameraHeight').replace(',', '.'))) && Number(s('cameraHeight').replace(',', '.')) > 0 ? { cameraHeight: clamp(Number(s('cameraHeight').replace(',', '.')), 0.2, 100, 1.6) } : {}),
     ...(/^\s*--[a-z]/.test(s('trainFlags')) && /^[A-Za-z0-9 ._,+=-]{1,800}$/.test(s('trainFlags').trim()) ? { trainFlags: s('trainFlags').trim().replace(/\s+/g, ' ') } : {}),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
