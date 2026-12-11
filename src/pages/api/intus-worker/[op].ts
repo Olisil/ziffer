@@ -10,8 +10,8 @@
 //   PUT  output-part      ?job&worker&name&upload&n              → { n, etag }
 //   POST output-complete  { job, worker, name, upload, parts }
 //   PUT  preview          ?job&worker&step  (body = JPEG)        → a picture of what a step produced (frames, masks …), up to 3 MB
-//   GET  dataset          ?job&worker                            → the dataset saved after the cameras and depth (private; Range requests work), or 404
-//   (output, output-start, output-part, output-complete take &kind=dataset: the file dataset.tar is then kept privately, not published)
+//   GET  dataset          ?job&worker[&name=dataset.tar|base.tar|extras.tar] → a file saved after the cameras and depth (private; Range requests work), or 404
+//   (output, output-start, output-part, output-complete take &kind=dataset: dataset.tar, base.tar or extras.tar is then kept privately, not published)
 //   POST done             { job, worker, ok, error?, result? }   result.files = the tour's files; others are removed
 import type { APIRoute } from 'astro';
 import {
@@ -23,8 +23,8 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
 const SINGLE_MAX = 90 * 1024 * 1024;
 // The dataset (the photos taken out of a home video, the cameras, depth) is private: it goes to the upload store, never to the public tour store.
-const DATASET_RE = /^dataset\.tar$/;
-const datasetKey = (tourId: string) => `datasets/${tourId}/dataset.tar`;
+const DATASET_RE = /^(dataset|base|extras)\.tar$/;
+const datasetKey = (tourId: string, name = 'dataset.tar') => `datasets/${tourId}/${DATASET_RE.test(name) ? name : 'dataset.tar'}`;
 
 async function jobFrom(q: { job?: string | null; worker?: string | null }) {
   if (!q.job || !q.worker) return null;
@@ -38,7 +38,7 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
   const tours = toursBucket(), uploads = uploadsBucket();
   if (!tours || !uploads) return bad('tour store or upload store not connected', 503);
   const isData = sp.get('kind') === 'dataset';
-  const target = (tourId: string, name: string) => (isData ? { bucket: uploads, key: datasetKey(tourId), ok: DATASET_RE.test(name) } : { bucket: tours, key: `${tourId}/${name}`, ok: OUTPUT_RE.test(name) });
+  const target = (tourId: string, name: string) => (isData ? { bucket: uploads, key: datasetKey(tourId, name), ok: DATASET_RE.test(name) } : { bucket: tours, key: `${tourId}/${name}`, ok: OUTPUT_RE.test(name) });
 
   if (op === 'claim' && m === 'POST') {
     const b: any = await request.json().catch(() => ({}));
@@ -65,11 +65,13 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
   if (op === 'dataset' && m === 'GET') {
     const j = await jobFrom({ job: sp.get('job'), worker: sp.get('worker') });
     if (!j) return bad('no such running job', 404);
-    const head = await uploads.head(datasetKey(j.tour_id));
+    const dname = String(sp.get('name') || 'dataset.tar');
+    if (!DATASET_RE.test(dname)) return bad('bad file name');
+    const head = await uploads.head(datasetKey(j.tour_id, dname));
     if (!head) return bad('no saved dataset', 404);
     const range = request.headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/);
     const offset = range ? Number(range[1]) : 0, end = range?.[2] ? Number(range[2]) : head.size - 1;
-    const o = await uploads.get(datasetKey(j.tour_id), range ? { range: { offset, length: end - offset + 1 } } : undefined);
+    const o = await uploads.get(datasetKey(j.tour_id, dname), range ? { range: { offset, length: end - offset + 1 } } : undefined);
     if (!o || !('body' in o)) return bad('no saved dataset', 404);
     const h = new Headers({ 'content-type': 'application/x-tar', 'accept-ranges': 'bytes', 'content-length': String(end - offset + 1) });
     if (range) h.set('content-range', `bytes ${offset}-${end}/${head.size}`);
@@ -154,9 +156,11 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     const j = await runningJob(String(b.job || ''), String(b.worker || ''));
     if (!j) return bad('no such job', 404);
     const files: string[] = Array.isArray(b.result?.files) ? b.result.files.map(String).filter((f: string) => OUTPUT_RE.test(f)) : [];
-    if (b.ok && !files.includes('tour.json')) return bad('a finished tour needs its tour.json in result.files');
+    let prep = false;
+    try { prep = !!JSON.parse(j.settings || '{}').fixerPrep; } catch { /* normal job */ }
+    if (b.ok && !prep && !files.includes('tour.json')) return bad('a finished tour needs its tour.json in result.files');
     await finishJob(j, { ok: !!b.ok, error: b.error, result: b.result });
-    if (b.ok) {
+    if (b.ok && !prep) {
       // Remove what an earlier processing left behind under the same name (older splat formats, work folders).
       const keep = new Set(files.map((f) => `${j.tour_id}/${f}`)), old: string[] = [];
       let cursor: string | undefined;

@@ -132,6 +132,10 @@ export type Settings = {
   fromDataset?: boolean;
   /** Development: with fromDataset, only describe the saved dataset in the log and stop (no tour is made). */
   diagnose?: boolean;
+  /** A job of the Fixer worker: makes extra views from the first training and saves them privately; it publishes nothing and leaves the tour as it is. */
+  fixerPrep?: boolean;
+  /** Train with the extra views the Fixer worker saved (needs a saved dataset). */
+  useFixer?: boolean;
 };
 export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
 export type Up = (typeof UPS)[number];
@@ -173,6 +177,8 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     ...(/^\s*--[a-z]/.test(s('trainFlags')) && /^[A-Za-z0-9 ._,+=-]{1,800}$/.test(s('trainFlags').trim()) ? { trainFlags: s('trainFlags').trim().replace(/\s+/g, ' ') } : {}),
     ...(f.fromDataset === true || f.fromDataset === 'true' ? { fromDataset: true } : {}),
     ...(f.diagnose === true || f.diagnose === 'true' ? { diagnose: true } : {}),
+    ...(f.fixerPrep === true || f.fixerPrep === 'true' ? { fixerPrep: true } : {}),
+    ...(f.useFixer === true || f.useFixer === 'true' ? { useFixer: true } : {}),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
@@ -680,7 +686,7 @@ export type Job = {
 };
 export const STEPS = [
   ['frames', 'Frames'], ['masks', 'Masks'], ['cameras', 'Camera positions'], ['depth', 'Depth and normals'],
-  ['training', 'Training'], ['tour', 'Building the tour'], ['upload', 'Publishing'],
+  ['fixer', 'Improving views with Fixer'], ['training', 'Training'], ['tour', 'Building the tour'], ['upload', 'Publishing'],
 ] as const;
 /** A running job whose worker has been silent this long has stopped. */
 export const STALE_MS = 20 * 60e3;
@@ -710,7 +716,9 @@ export async function startJob(u: User, tourId: string, versionId: string, setti
   const running = await one("SELECT 1 FROM intus_jobs WHERE tour_id = ? AND status IN ('queued', 'running')", tourId);
   if (running) throw new Error('This tour is already being processed.');
   if (settings.fromDataset && !(await uploadsBucket()?.head(`datasets/${tourId}/dataset.tar`))) throw new Error('There is no saved dataset for this tour yet. Process it from the video once first.');
-  const { fromDataset: _once, ...kept } = settings;   // a one-off choice, not a setting the tour keeps
+  if (settings.useFixer && !settings.fromDataset) throw new Error('Using Fixer views needs “Start from the saved dataset”.');
+  if (settings.useFixer && !(await uploadsBucket()?.head(`datasets/${tourId}/extras.tar`))) throw new Error('No Fixer views are saved for this tour yet.');
+  const { fromDataset: _once, useFixer: _fx, ...kept } = settings;   // a one-off choice, not a setting the tour keeps
   const jid = newId(12), now = Date.now();
   await db().batch([
     db().prepare('INSERT INTO intus_jobs (id, tour_id, version_id, settings, status, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -805,6 +813,17 @@ export async function reportProgress(j: Job, f: { step?: string; progress?: numb
 export async function finishJob(j: Job, f: { ok: boolean; error?: string; result?: unknown }) {
   const now = Date.now();
   if (j.status !== 'running') return;
+  if (settingsOf(j.settings).fixerPrep) {
+    // the Fixer worker only prepares extra views: the tour stays exactly as it was
+    const back = db().prepare("UPDATE intus_tours SET status = CASE WHEN published = 1 THEN 'ready' ELSE 'draft' END, updated = ? WHERE id = ?").bind(now, j.tour_id);
+    await db().batch([
+      f.ok
+        ? db().prepare("UPDATE intus_jobs SET status = 'done', progress = 1, result = ?, finished = ?, heartbeat = ? WHERE id = ?").bind(JSON.stringify(f.result ?? {}).slice(0, 4000), now, now, j.id)
+        : db().prepare("UPDATE intus_jobs SET status = 'failed', error = ?, finished = ?, heartbeat = ? WHERE id = ?").bind(String(f.error || 'Processing failed.').slice(0, 1000), now, now, j.id),
+      back,
+    ]);
+    return;
+  }
   if (f.ok) {
     await db().batch([
       db().prepare("UPDATE intus_jobs SET status = 'done', progress = 1, result = ?, finished = ?, heartbeat = ? WHERE id = ?").bind(JSON.stringify(f.result ?? {}).slice(0, 4000), now, now, j.id),
