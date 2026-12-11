@@ -850,7 +850,7 @@ export const outputType = (name: string) => OUTPUT_TYPES[(name.match(/\.[a-z0-9]
 
 export const PREVIEW_STEPS = [
   ['frames', 'Frames'], ['masks', 'What is removed'], ['cameras', 'Camera positions from above'], ['depth', 'Depth and normals'],
-  ['training', 'The splat from above'], ['tour', 'The uploaded splat from above'],
+  ['training', 'The splat from above'], ['tour', 'The uploaded splat from above'], ['fixer', 'Views before and after Fixer'],
 ] as const;
 export const PREVIEW_MAX = 3 * 1024 * 1024;
 export const isPreviewStep = (s: string) => PREVIEW_STEPS.some(([k]) => k === s);
