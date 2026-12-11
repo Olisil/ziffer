@@ -130,6 +130,8 @@ export type Settings = {
   trainFlags?: string;
   /** This run only: start from the dataset saved by the last processing (skips video, cameras and depth; trains again and publishes). Not kept as the tour's settings. */
   fromDataset?: boolean;
+  /** Development: with fromDataset, only describe the saved dataset in the log and stop (no tour is made). */
+  diagnose?: boolean;
 };
 export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
 export type Up = (typeof UPS)[number];
@@ -170,6 +172,7 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     ...(s('cameraHeight').trim() !== '' && Number.isFinite(Number(s('cameraHeight').replace(',', '.'))) && Number(s('cameraHeight').replace(',', '.')) > 0 ? { cameraHeight: clamp(Number(s('cameraHeight').replace(',', '.')), 0.2, 100, 1.6) } : {}),
     ...(/^\s*--[a-z]/.test(s('trainFlags')) && /^[A-Za-z0-9 ._,+=-]{1,800}$/.test(s('trainFlags').trim()) ? { trainFlags: s('trainFlags').trim().replace(/\s+/g, ' ') } : {}),
     ...(f.fromDataset === true || f.fromDataset === 'true' ? { fromDataset: true } : {}),
+    ...(f.diagnose === true || f.diagnose === 'true' ? { diagnose: true } : {}),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
