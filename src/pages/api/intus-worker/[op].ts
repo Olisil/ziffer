@@ -10,6 +10,8 @@
 //   PUT  output-part      ?job&worker&name&upload&n              → { n, etag }
 //   POST output-complete  { job, worker, name, upload, parts }
 //   PUT  preview          ?job&worker&step  (body = JPEG)        → a picture of what a step produced (frames, masks …), up to 3 MB
+//   GET  dataset          ?job&worker                            → the dataset saved after the cameras and depth (private; Range requests work), or 404
+//   (output, output-start, output-part, output-complete take &kind=dataset: the file dataset.tar is then kept privately, not published)
 //   POST done             { job, worker, ok, error?, result? }   result.files = the tour's files; others are removed
 import type { APIRoute } from 'astro';
 import {
@@ -20,6 +22,9 @@ import { db } from '../../../lib/server';
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
 const SINGLE_MAX = 90 * 1024 * 1024;
+// The dataset (the photos taken out of a home video, the cameras, depth) is private: it goes to the upload store, never to the public tour store.
+const DATASET_RE = /^dataset\.tar$/;
+const datasetKey = (tourId: string) => `datasets/${tourId}/dataset.tar`;
 
 async function jobFrom(q: { job?: string | null; worker?: string | null }) {
   if (!q.job || !q.worker) return null;
@@ -32,6 +37,8 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
   const op = String(params.op || ''), m = request.method, sp = url.searchParams;
   const tours = toursBucket(), uploads = uploadsBucket();
   if (!tours || !uploads) return bad('tour store or upload store not connected', 503);
+  const isData = sp.get('kind') === 'dataset';
+  const target = (tourId: string, name: string) => (isData ? { bucket: uploads, key: datasetKey(tourId), ok: DATASET_RE.test(name) } : { bucket: tours, key: `${tourId}/${name}`, ok: OUTPUT_RE.test(name) });
 
   if (op === 'claim' && m === 'POST') {
     const b: any = await request.json().catch(() => ({}));
@@ -52,6 +59,20 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     if (!o || !('body' in o)) return bad('file missing in the upload store', 404);
     const h = new Headers({ 'content-type': 'application/octet-stream', 'accept-ranges': 'bytes', 'content-length': String(end - offset + 1) });
     if (range) h.set('content-range', `bytes ${offset}-${end}/${up.size}`);
+    return new Response(o.body, { status: range ? 206 : 200, headers: h });
+  }
+
+  if (op === 'dataset' && m === 'GET') {
+    const j = await jobFrom({ job: sp.get('job'), worker: sp.get('worker') });
+    if (!j) return bad('no such running job', 404);
+    const head = await uploads.head(datasetKey(j.tour_id));
+    if (!head) return bad('no saved dataset', 404);
+    const range = request.headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/);
+    const offset = range ? Number(range[1]) : 0, end = range?.[2] ? Number(range[2]) : head.size - 1;
+    const o = await uploads.get(datasetKey(j.tour_id), range ? { range: { offset, length: end - offset + 1 } } : undefined);
+    if (!o || !('body' in o)) return bad('no saved dataset', 404);
+    const h = new Headers({ 'content-type': 'application/x-tar', 'accept-ranges': 'bytes', 'content-length': String(end - offset + 1) });
+    if (range) h.set('content-range', `bytes ${offset}-${end}/${head.size}`);
     return new Response(o.body, { status: range ? 206 : 200, headers: h });
   }
 
@@ -78,10 +99,11 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     const j = await jobFrom({ job: sp.get('job'), worker: sp.get('worker') });
     const name = String(sp.get('name') || '');
     if (!j) return bad('no such running job', 404);
-    if (!OUTPUT_RE.test(name)) return bad('bad file name');
+    const t = target(j.tour_id, name);
+    if (!t.ok) return bad('bad file name');
     const len = Number(request.headers.get('content-length') || 0);
     if (!len || len > SINGLE_MAX) return bad('send files over 90 MB in parts (output-start)', 413);
-    await tours.put(`${j.tour_id}/${name}`, request.body!, { httpMetadata: { contentType: outputType(name), cacheControl: 'no-cache' } });
+    await t.bucket.put(t.key, request.body!, { httpMetadata: { contentType: isData ? 'application/x-tar' : outputType(name), cacheControl: 'no-cache' } });
     return json({ ok: true });
   }
 
@@ -89,8 +111,9 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     const b: any = await request.json().catch(() => ({}));
     const j = await jobFrom(b);
     if (!j) return bad('no such running job', 404);
-    if (!OUTPUT_RE.test(String(b.name || ''))) return bad('bad file name');
-    const mp = await tours.createMultipartUpload(`${j.tour_id}/${b.name}`, { httpMetadata: { contentType: outputType(b.name), cacheControl: 'no-cache' } });
+    const t = target(j.tour_id, String(b.name || ''));
+    if (!t.ok) return bad('bad file name');
+    const mp = await t.bucket.createMultipartUpload(t.key, { httpMetadata: { contentType: isData ? 'application/x-tar' : outputType(b.name), cacheControl: 'no-cache' } });
     return json({ upload: mp.uploadId });
   }
 
@@ -98,8 +121,9 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     const j = await jobFrom({ job: sp.get('job'), worker: sp.get('worker') });
     const name = String(sp.get('name') || ''), n = Number(sp.get('n'));
     if (!j) return bad('no such running job', 404);
-    if (!OUTPUT_RE.test(name) || !(n >= 1 && n <= 10000)) return bad('bad part');
-    const part = await tours.resumeMultipartUpload(`${j.tour_id}/${name}`, String(sp.get('upload'))).uploadPart(n, request.body!);
+    const t = target(j.tour_id, name);
+    if (!t.ok || !(n >= 1 && n <= 10000)) return bad('bad part');
+    const part = await t.bucket.resumeMultipartUpload(t.key, String(sp.get('upload'))).uploadPart(n, request.body!);
     return json({ n: part.partNumber, etag: part.etag });
   }
 
@@ -107,8 +131,9 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     const b: any = await request.json().catch(() => ({}));
     const j = await jobFrom(b);
     if (!j) return bad('no such running job', 404);
-    if (!OUTPUT_RE.test(String(b.name || '')) || !Array.isArray(b.parts)) return bad('bad request');
-    await tours.resumeMultipartUpload(`${j.tour_id}/${b.name}`, String(b.upload))
+    const t = target(j.tour_id, String(b.name || ''));
+    if (!t.ok || !Array.isArray(b.parts)) return bad('bad request');
+    await t.bucket.resumeMultipartUpload(t.key, String(b.upload))
       .complete(b.parts.map((p: any) => ({ partNumber: Number(p.n), etag: String(p.etag) })).sort((x: any, y: any) => x.partNumber - y.partNumber));
     return json({ ok: true });
   }

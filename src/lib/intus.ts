@@ -433,6 +433,7 @@ export async function deleteTour(u: User, tourId: string) {
     for (const up of await listUploads(tourId)) if (up.status === 'uploading' && up.upload_id) await ups.resumeMultipartUpload(up.r2_key, up.upload_id).abort().catch(() => {});
     files += await emptyPrefix(ups, `${tourId}/`);
     for (const j of jobs) files += await emptyPrefix(ups, `previews/${j.id}/`);
+    files += await emptyPrefix(ups, `datasets/${tourId}/`);
   }
   await db().batch([
     db().prepare('DELETE FROM intus_jobs WHERE tour_id = ?').bind(tourId),
