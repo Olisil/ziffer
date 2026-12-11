@@ -128,6 +128,8 @@ export type Settings = {
   /** Extra flags for the training program (`--opacity-reg 0.005 --sh-reg 0.001`), for tests. The worker refuses the
    *  flags that name files, folders, devices or commands. */
   trainFlags?: string;
+  /** This run only: start from the dataset saved by the last processing (skips video, cameras and depth; trains again and publishes). Not kept as the tour's settings. */
+  fromDataset?: boolean;
 };
 export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
 export type Up = (typeof UPS)[number];
@@ -167,6 +169,7 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     makeSpots: bool('makeSpots'),
     ...(s('cameraHeight').trim() !== '' && Number.isFinite(Number(s('cameraHeight').replace(',', '.'))) && Number(s('cameraHeight').replace(',', '.')) > 0 ? { cameraHeight: clamp(Number(s('cameraHeight').replace(',', '.')), 0.2, 100, 1.6) } : {}),
     ...(/^\s*--[a-z]/.test(s('trainFlags')) && /^[A-Za-z0-9 ._,+=-]{1,800}$/.test(s('trainFlags').trim()) ? { trainFlags: s('trainFlags').trim().replace(/\s+/g, ' ') } : {}),
+    ...(f.fromDataset === true || f.fromDataset === 'true' ? { fromDataset: true } : {}),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
@@ -703,11 +706,13 @@ export async function startJob(u: User, tourId: string, versionId: string, setti
   if (ups.length < (await listUploads(tourId)).length) throw new Error('Wait until every file has finished uploading.');
   const running = await one("SELECT 1 FROM intus_jobs WHERE tour_id = ? AND status IN ('queued', 'running')", tourId);
   if (running) throw new Error('This tour is already being processed.');
+  if (settings.fromDataset && !(await uploadsBucket()?.head(`datasets/${tourId}/dataset.tar`))) throw new Error('There is no saved dataset for this tour yet. Process it from the video once first.');
+  const { fromDataset: _once, ...kept } = settings;   // a one-off choice, not a setting the tour keeps
   const jid = newId(12), now = Date.now();
   await db().batch([
     db().prepare('INSERT INTO intus_jobs (id, tour_id, version_id, settings, status, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(jid, tourId, v.id, JSON.stringify(settings), 'queued', u.id, now),
-    db().prepare("UPDATE intus_tours SET status = 'queued', version_id = ?, settings = ?, updated = ? WHERE id = ?").bind(v.id, JSON.stringify(settings), now, tourId),
+    db().prepare("UPDATE intus_tours SET status = 'queued', version_id = ?, settings = ?, updated = ? WHERE id = ?").bind(v.id, JSON.stringify(kept), now, tourId),
   ]);
   const dispatch = await dispatchToCloud(v, jid).catch((e) => `error: ${String(e?.message || e).slice(0, 200)}`);
   if (dispatch) await db().prepare('UPDATE intus_jobs SET dispatch = ? WHERE id = ?').bind(dispatch, jid).run();
