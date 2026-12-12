@@ -40,7 +40,7 @@ if (Astro.request.method === 'POST') {
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=${t.published ? 'textsLive' : 'texts'}`, 303);
       case 'process': {
         const s = cleanSettings(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
-        for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth', 'collision', 'freshRooms', 'makeSpots'] as const) s[k] = f.get(k) === 'on';
+        for (const k of ['removePeople', 'adaptive', 'skipBlurry', 'depth', 'collision', 'freshRooms', 'makeSpots', 'lod'] as const) s[k] = f.get(k) === 'on';
         const kept = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;   // set under "Viewing and availability"
         s.eyeHeight = kept.eyeHeight; s.intro = kept.intro; s.spots = kept.spots;
         if (f.get('fromDataset') === 'on') s.fromDataset = true;
@@ -201,7 +201,8 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
               </div>
             </fieldset>
             <label class="z-field">Camera height above the floor (m), ordinary video only<input class="z-input" type="number" name="cameraHeight" min="0.2" max="100" step="0.05" placeholder="unknown" value={s.cameraHeight ?? ''} /><small class="muted">A phone or render video has no motion sensor, so the real size is unknown. Enter how high the camera was above the floor, and the tour is scaled to match. Leave empty to assume eye height.</small></label>
-            <label class="z-opt"><input type="checkbox" name="fixer" /><span><b>Improve with Fixer</b><small class="muted">Trains once, lets an AI model (NVIDIA Fixer, on our own EU GPU) clean up extra views beside your path, then trains again with them. Takes about twice as long and costs about twice as much. The extra views only help the training; the original pictures still decide.</small></span></label>
+            <label class="z-opt"><input type="checkbox" name="fixer" checked /><span><b>Improve with Fixer</b><small class="muted">Trains once, lets an AI model (NVIDIA Fixer, on our own EU GPU) clean up extra views beside your path, then trains again with them. Takes about twice as long and costs about twice as much. The extra views only help the training; the original pictures still decide.</small></span></label>
+            <label class="z-opt"><input type="checkbox" name="lod" checked={s.lod !== false} /><span><b>Streamed version (LOD)</b><small class="muted">The tour loads in pieces, fine near the visitor and coarse far away, and what is out of sight is skipped. Big homes then run on any device. Costs a few minutes of publishing and some extra storage; the ordinary file is kept as a fallback.</small></span></label>
             <label class="z-opt"><input type="checkbox" name="fromDataset" /><span><b>Start from the saved dataset</b><small class="muted">Skips the video, cameras and depth, which an earlier processing saved, and only trains again and publishes. Quality, splats and floaters apply; frame, mask and depth choices do not.</small></span></label>
             {t.published && <label class="z-opt"><input type="checkbox" name="lodOnly" /><span><b>Only build the streamed version</b><small class="muted">Does not train again. Makes the published tour load in pieces, fine near the visitor and coarse far away, so a big home can run on any device. Everything else about the tour stays as it is. Takes about ten minutes. New processings get it automatically.</small></span></label>}
             <label class="z-opt"><input type="checkbox" name="removePeople" checked={s.removePeople} /><span><b>Remove the person filming</b><small class="muted">Masks people, hands and shadows so they don't become ghosts in the tour.</small></span></label>

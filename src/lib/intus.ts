@@ -125,6 +125,8 @@ export type Settings = {
   spots: boolean;
   /** Processing picks 360 photos out of the recording (about one every two metres, the sharpest frame at each place). */
   makeSpots: boolean;
+  /** Also publish the streamed (LOD) version: the viewer loads it in chunks, fine near the visitor and coarse far away. */
+  lod: boolean;
   /** Extra flags for the training program (`--opacity-reg 0.005 --sh-reg 0.001`), for tests. The worker refuses the
    *  flags that name files, folders, devices or commands. */
   trainFlags?: string;
@@ -151,7 +153,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'high', removePeople: true, removeText: 'person; shadow of a person; hand; selfie stick', fps: 3, adaptive: true, skipBlurry: true,
   depth: true, floaters: 'mild', lite: 30, crop: 5, eyeHeight: 1.6, start: '', end: '',
   up: 'auto', collision: true, freshRooms: false, maxSize: 1.5,
-  intro: 'full', spots: true, makeSpots: true,
+  intro: 'full', spots: true, makeSpots: true, lod: true,
 };
 const clamp = (n: number, lo: number, hi: number, d: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d);
 const TIME_RE = /^(\d{1,2}:)?\d{1,2}(:\d{1,2})?(\.\d+)?$/;
@@ -181,6 +183,7 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     intro: s('intro') === 'minimal' ? 'minimal' : s('intro') === 'full' ? 'full' : d.intro,
     spots: bool('spots'),
     makeSpots: bool('makeSpots'),
+    lod: bool('lod'),
     ...(s('cameraHeight').trim() !== '' && Number.isFinite(Number(s('cameraHeight').replace(',', '.'))) && Number(s('cameraHeight').replace(',', '.')) > 0 ? { cameraHeight: clamp(Number(s('cameraHeight').replace(',', '.')), 0.2, 100, 1.6) } : {}),
     ...(/^\s*--[a-z]/.test(s('trainFlags')) && /^[A-Za-z0-9 ._,+=-]{1,800}$/.test(s('trainFlags').trim()) ? { trainFlags: s('trainFlags').trim().replace(/\s+/g, ' ') } : {}),
     ...(f.fromDataset === true || f.fromDataset === 'true' ? { fromDataset: true } : {}),
