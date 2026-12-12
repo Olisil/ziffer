@@ -136,6 +136,10 @@ export type Settings = {
   fixerPrep?: boolean;
   /** Train with the extra views the Fixer worker saved (needs a saved dataset). */
   useFixer?: boolean;
+  /** A job that only builds the streamed (LOD) version of an already published tour, from its tour.sog: no training, nothing else changes. A one-off. */
+  lodOnly?: boolean;
+  /** Where the published files are (set by the server for a lodOnly job). */
+  lodBase?: string;
   /** The choice in Studio: improve with Fixer = train, let the Fixer worker make extra views, train again and publish. A one-off, not kept. */
   fixer?: boolean;
   /** Where a Fixer run has got to (set by the system): 'base' = first training, 'fixer' = the Fixer worker. */
@@ -184,6 +188,8 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     ...(f.fixerPrep === true || f.fixerPrep === 'true' ? { fixerPrep: true } : {}),
     ...(f.useFixer === true || f.useFixer === 'true' ? { useFixer: true } : {}),
     ...(f.fixer === true || f.fixer === 'true' ? { fixer: true } : {}),
+    ...(f.lodOnly === true || f.lodOnly === 'true' ? { lodOnly: true } : {}),
+    ...(typeof f.lodBase === 'string' && /^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._\/-]*$/.test(f.lodBase) ? { lodBase: f.lodBase } : {}),
     ...(f.chain === 'base' || f.chain === 'fixer' ? { chain: f.chain as 'base' | 'fixer' } : {}),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
@@ -717,16 +723,21 @@ export async function startJob(u: User, tourId: string, versionId: string, setti
   const v = (await versionsFor(u)).find((x) => x.id === versionId);
   if (!v) throw new Error('That Spirula version is not available to you.');
   const ups = (await listUploads(tourId)).filter((x) => x.status === 'done');
-  if (!ups.length) throw new Error('Upload the video or photos first.');
-  if (ups.length < (await listUploads(tourId)).length) throw new Error('Wait until every file has finished uploading.');
+  if (settings.lodOnly) {
+    if (!t.published) throw new Error('Only a published tour can get a streamed version.');
+  } else {
+    if (!ups.length) throw new Error('Upload the video or photos first.');
+    if (ups.length < (await listUploads(tourId)).length) throw new Error('Wait until every file has finished uploading.');
+  }
   const running = await one("SELECT 1 FROM intus_jobs WHERE tour_id = ? AND status IN ('queued', 'running')", tourId);
   if (running) throw new Error('This tour is already being processed.');
   if (settings.fromDataset && !(await uploadsBucket()?.head(`datasets/${tourId}/dataset.tar`))) throw new Error('There is no saved dataset for this tour yet. Process it from the video once first.');
   if (settings.useFixer && !settings.fromDataset) throw new Error('Using Fixer views needs “Start from the saved dataset”.');
   if (settings.useFixer && !(await uploadsBucket()?.head(`datasets/${tourId}/extras.tar`))) throw new Error('No Fixer views are saved for this tour yet.');
   if (settings.fixer && v.id < 'v2026.11.27') throw new Error('Fixer needs Spirula v2026.11.27 or newer.');
-  const { fromDataset: _once, useFixer: _fx, fixer: _f2, chain: _c2, fixerPrep: _fp, ...kept } = settings;   // one-off choices, not settings the tour keeps
-  const first: Settings = settings.fixer ? { ...settings, fixer: undefined, useFixer: undefined, chain: 'base' } : settings;
+  const { fromDataset: _once, useFixer: _fx, fixer: _f2, chain: _c2, fixerPrep: _fp, lodOnly: _lo, lodBase: _lb, ...kept } = settings;   // one-off choices, not settings the tour keeps
+  const first: Settings = settings.lodOnly ? { ...settings, lodBase: `${TOUR_FILES_BASE}/${tourId}/` }
+    : settings.fixer ? { ...settings, fixer: undefined, useFixer: undefined, chain: 'base' } : settings;
   const jid = newId(12), now = Date.now();
   await db().batch([
     db().prepare('INSERT INTO intus_jobs (id, tour_id, version_id, settings, status, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -823,7 +834,7 @@ export async function finishJob(j: Job, f: { ok: boolean; error?: string; result
   const now = Date.now();
   if (j.status !== 'running') return;
   const st = settingsOf(j.settings);
-  if (st.fixerPrep || (st.chain && (f.ok || st.chain === 'fixer'))) {
+  if (st.fixerPrep || st.lodOnly || (st.chain && (f.ok || st.chain === 'fixer'))) {
     // a step of a Fixer run that publishes nothing: the tour stays as it was, or stays 'queued' while the next step is started
     const back = st.chain
       ? db().prepare("UPDATE intus_tours SET status = 'queued', updated = ? WHERE id = ?").bind(now, j.tour_id)
@@ -851,7 +862,11 @@ export async function finishJob(j: Job, f: { ok: boolean; error?: string; result
 }
 
 /** Where a worker may write: only the tour's own folder, plain file names (plan-0.webp, tour.sog …). */
+/** Where the public tour store serves a tour's files (the same address tours-env.ts gives new environments). */
+const TOUR_FILES_BASE = 'https://pub-3e4122c4b21f4bbda45a2627f41fe31d.r2.dev';
 export const OUTPUT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
+/** The same, and the streamed LOD version's chunk files may sit one or two folders down (lod/0_0/means_l.webp). */
+export const OUTPUT_PATH_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}){0,2}$/;
 export const OUTPUT_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8', '.sog': 'application/octet-stream', '.ply': 'application/octet-stream',
   '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg',
