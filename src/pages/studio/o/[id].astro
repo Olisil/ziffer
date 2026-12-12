@@ -44,6 +44,7 @@ if (Astro.request.method === 'POST') {
         const kept = t.settings ? settingsOf(t.settings) : DEFAULT_SETTINGS;   // set under "Viewing and availability"
         s.eyeHeight = kept.eyeHeight; s.intro = kept.intro; s.spots = kept.spots;
         if (f.get('fromDataset') === 'on') s.fromDataset = true;
+        if (f.get('fixer') === 'on') s.fixer = true;
         await startJob(user, tid, String(f.get('version') || ''), s);
         return Astro.redirect(`${url(`studio/o/${tid}`)}?done=process#processing`, 303);
       }
@@ -199,6 +200,7 @@ const hasTransform = uploads.some((u) => u.status === 'done' && u.name === 'scen
               </div>
             </fieldset>
             <label class="z-field">Camera height above the floor (m), ordinary video only<input class="z-input" type="number" name="cameraHeight" min="0.2" max="100" step="0.05" placeholder="unknown" value={s.cameraHeight ?? ''} /><small class="muted">A phone or render video has no motion sensor, so the real size is unknown. Enter how high the camera was above the floor, and the tour is scaled to match. Leave empty to assume eye height.</small></label>
+            <label class="z-opt"><input type="checkbox" name="fixer" /><span><b>Improve with Fixer</b><small class="muted">Trains once, lets an AI model (NVIDIA Fixer, on our own EU GPU) clean up extra views beside your path, then trains again with them. Takes about twice as long and costs about twice as much. The extra views only help the training; the original pictures still decide.</small></span></label>
             <label class="z-opt"><input type="checkbox" name="fromDataset" /><span><b>Start from the saved dataset</b><small class="muted">Skips the video, cameras and depth, which an earlier processing saved, and only trains again and publishes. Quality, splats and floaters apply; frame, mask and depth choices do not.</small></span></label>
             <label class="z-opt"><input type="checkbox" name="removePeople" checked={s.removePeople} /><span><b>Remove the person filming</b><small class="muted">Masks people, hands and shadows so they don't become ghosts in the tour.</small></span></label>
             <label class="z-opt"><input type="checkbox" name="depth" checked={s.depth} /><span><b>Smooth walls and ceilings</b><small class="muted">Depth and normal maps help plain white surfaces. Adds a few minutes.</small></span></label>

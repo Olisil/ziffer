@@ -15,7 +15,7 @@
 //   POST done             { job, worker, ok, error?, result? }   result.files = the tour's files; others are removed
 import type { APIRoute } from 'astro';
 import {
-  claimJob, finishJob, isPreviewStep, OUTPUT_RE, outputType, PREVIEW_MAX, previewKey, reportProgress, runningJob, toursBucket, uploadsBucket, workerAuthorized,
+  claimJob, chainNext, finishJob, isPreviewStep, OUTPUT_RE, outputType, PREVIEW_MAX, previewKey, reportProgress, runningJob, toursBucket, uploadsBucket, workerAuthorized,
 } from '../../../lib/intus';
 import { db } from '../../../lib/server';
 
@@ -157,9 +157,10 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
     if (!j) return bad('no such job', 404);
     const files: string[] = Array.isArray(b.result?.files) ? b.result.files.map(String).filter((f: string) => OUTPUT_RE.test(f)) : [];
     let prep = false;
-    try { prep = !!JSON.parse(j.settings || '{}').fixerPrep; } catch { /* normal job */ }
+    try { const js = JSON.parse(j.settings || '{}'); prep = !!js.fixerPrep || js.chain === 'base'; } catch { /* normal job */ }
     if (b.ok && !prep && !files.includes('tour.json')) return bad('a finished tour needs its tour.json in result.files');
     await finishJob(j, { ok: !!b.ok, error: b.error, result: b.result });
+    await chainNext(j, !!b.ok, b.error).catch(() => {});
     if (b.ok && !prep) {
       // Remove what an earlier processing left behind under the same name (older splat formats, work folders).
       const keep = new Set(files.map((f) => `${j.tour_id}/${f}`)), old: string[] = [];

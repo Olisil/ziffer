@@ -136,6 +136,10 @@ export type Settings = {
   fixerPrep?: boolean;
   /** Train with the extra views the Fixer worker saved (needs a saved dataset). */
   useFixer?: boolean;
+  /** The choice in Studio: improve with Fixer = train, let the Fixer worker make extra views, train again and publish. A one-off, not kept. */
+  fixer?: boolean;
+  /** Where a Fixer run has got to (set by the system): 'base' = first training, 'fixer' = the Fixer worker. */
+  chain?: 'base' | 'fixer';
 };
 export const UPS = ['auto', '+z', '-z', '+y', '-y', '+x', '-x'] as const;
 export type Up = (typeof UPS)[number];
@@ -179,6 +183,8 @@ export function cleanSettings(f: Record<string, unknown>): Settings {
     ...(f.diagnose === true || f.diagnose === 'true' ? { diagnose: true } : {}),
     ...(f.fixerPrep === true || f.fixerPrep === 'true' ? { fixerPrep: true } : {}),
     ...(f.useFixer === true || f.useFixer === 'true' ? { useFixer: true } : {}),
+    ...(f.fixer === true || f.fixer === 'true' ? { fixer: true } : {}),
+    ...(f.chain === 'base' || f.chain === 'fixer' ? { chain: f.chain as 'base' | 'fixer' } : {}),
     // not in the form yet: size limit of the published full version in MB (0 = keep every splat; worker default 32),
     // how splats are thinned to fit it, and the most splats in the light version (worker default 600 000)
     ...(f.maxMb !== undefined && Number.isFinite(Number(f.maxMb)) ? { maxMb: Math.min(200, Math.max(0, Number(f.maxMb))) } : {}),
@@ -718,11 +724,13 @@ export async function startJob(u: User, tourId: string, versionId: string, setti
   if (settings.fromDataset && !(await uploadsBucket()?.head(`datasets/${tourId}/dataset.tar`))) throw new Error('There is no saved dataset for this tour yet. Process it from the video once first.');
   if (settings.useFixer && !settings.fromDataset) throw new Error('Using Fixer views needs “Start from the saved dataset”.');
   if (settings.useFixer && !(await uploadsBucket()?.head(`datasets/${tourId}/extras.tar`))) throw new Error('No Fixer views are saved for this tour yet.');
-  const { fromDataset: _once, useFixer: _fx, ...kept } = settings;   // a one-off choice, not a setting the tour keeps
+  if (settings.fixer && v.id < 'v2026.11.27') throw new Error('Fixer needs Spirula v2026.11.27 or newer.');
+  const { fromDataset: _once, useFixer: _fx, fixer: _f2, chain: _c2, fixerPrep: _fp, ...kept } = settings;   // one-off choices, not settings the tour keeps
+  const first: Settings = settings.fixer ? { ...settings, fixer: undefined, useFixer: undefined, chain: 'base' } : settings;
   const jid = newId(12), now = Date.now();
   await db().batch([
     db().prepare('INSERT INTO intus_jobs (id, tour_id, version_id, settings, status, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(jid, tourId, v.id, JSON.stringify(settings), 'queued', u.id, now),
+      .bind(jid, tourId, v.id, JSON.stringify(first), 'queued', u.id, now),
     db().prepare("UPDATE intus_tours SET status = 'queued', version_id = ?, settings = ?, updated = ? WHERE id = ?").bind(v.id, JSON.stringify(kept), now, tourId),
   ]);
   const dispatch = await dispatchToCloud(v, jid).catch((e) => `error: ${String(e?.message || e).slice(0, 200)}`);
@@ -740,20 +748,21 @@ export async function cancelJob(u: User, jobId: string) {
     db().prepare("UPDATE intus_tours SET status = CASE WHEN published = 1 THEN 'ready' ELSE 'draft' END, updated = ? WHERE id = ?").bind(now, j.tour_id),
   ]);
   const v = await one<SpirulaVersion>('SELECT * FROM spirula_versions WHERE id = ?', j.version_id);
-  if (v?.endpoint && j.dispatch && !j.dispatch.startsWith('error') && E.RUNPOD_API_KEY)
-    await fetch(`https://api.runpod.ai/v2/${v.endpoint}/cancel/${j.dispatch}`, { method: 'POST', headers: { authorization: `Bearer ${E.RUNPOD_API_KEY}` } }).catch(() => {});
+  const ep = settingsOf(j.settings).fixerPrep ? FIXER_ENDPOINT() : v?.endpoint;
+  if (ep && j.dispatch && !j.dispatch.startsWith('error') && E.RUNPOD_API_KEY)
+    await fetch(`https://api.runpod.ai/v2/${ep}/cancel/${j.dispatch}`, { method: 'POST', headers: { authorization: `Bearer ${E.RUNPOD_API_KEY}` } }).catch(() => {});
 }
 
 /**
  * Starts a GPU for the job when the version has a cloud endpoint (RunPod serverless). The worker then claims
  * exactly this job. Without an endpoint the job waits for any polling worker that runs this version.
  */
-async function dispatchToCloud(v: SpirulaVersion, jobId: string): Promise<string | null> {
-  if (!v.endpoint || !E.RUNPOD_API_KEY) return null;
-  const r = await fetch(`https://api.runpod.ai/v2/${v.endpoint}/run`, {
+async function dispatchToCloud(v: SpirulaVersion, jobId: string, endpoint: string | null = v.endpoint, extra: Record<string, unknown> = {}): Promise<string | null> {
+  if (!endpoint || !E.RUNPOD_API_KEY) return null;
+  const r = await fetch(`https://api.runpod.ai/v2/${endpoint}/run`, {
     method: 'POST',
     headers: { authorization: `Bearer ${E.RUNPOD_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ input: { job: jobId, api: workerApi() } }),
+    body: JSON.stringify({ input: { job: jobId, api: workerApi(), ...extra } }),
   });
   const j: any = await r.json().catch(() => ({}));
   if (!r.ok || !j.id) throw new Error(`GPU cloud answered ${r.status}: ${JSON.stringify(j).slice(0, 160)}`);
@@ -813,9 +822,12 @@ export async function reportProgress(j: Job, f: { step?: string; progress?: numb
 export async function finishJob(j: Job, f: { ok: boolean; error?: string; result?: unknown }) {
   const now = Date.now();
   if (j.status !== 'running') return;
-  if (settingsOf(j.settings).fixerPrep) {
-    // the Fixer worker only prepares extra views: the tour stays exactly as it was
-    const back = db().prepare("UPDATE intus_tours SET status = CASE WHEN published = 1 THEN 'ready' ELSE 'draft' END, updated = ? WHERE id = ?").bind(now, j.tour_id);
+  const st = settingsOf(j.settings);
+  if (st.fixerPrep || (st.chain && (f.ok || st.chain === 'fixer'))) {
+    // a step of a Fixer run that publishes nothing: the tour stays as it was, or stays 'queued' while the next step is started
+    const back = st.chain
+      ? db().prepare("UPDATE intus_tours SET status = 'queued', updated = ? WHERE id = ?").bind(now, j.tour_id)
+      : db().prepare("UPDATE intus_tours SET status = CASE WHEN published = 1 THEN 'ready' ELSE 'draft' END, updated = ? WHERE id = ?").bind(now, j.tour_id);
     await db().batch([
       f.ok
         ? db().prepare("UPDATE intus_jobs SET status = 'done', progress = 1, result = ?, finished = ?, heartbeat = ? WHERE id = ?").bind(JSON.stringify(f.result ?? {}).slice(0, 4000), now, now, j.id)
@@ -886,3 +898,32 @@ export async function requireIntus(Astro: import('astro').AstroGlobal): Promise<
 }
 
 export const STATUS_LABEL: Record<Tour['status'], string> = { draft: 'Draft', queued: 'Queued', processing: 'Processing', ready: 'Ready', failed: 'Failed' };
+
+
+// ---------------------------------------------------------------- Fixer run: three jobs one after the other
+
+/** The GPU endpoint that runs the Fixer worker (a separate image: Fixer and its model, no Spirula). */
+const FIXER_ENDPOINT = () => String(E.FIXER_ENDPOINT || '9183fji8uonnd7');
+
+/**
+ * Called when a job has finished. A Fixer run is three jobs: 'base' (Spirula trains once and saves the splat), 'fixer'
+ * (the Fixer worker makes extra views from it), then a last Spirula job that trains again with them and publishes.
+ * When the Fixer step fails, the last job publishes without the extra views, so the person still gets a tour.
+ */
+export async function chainNext(j: Job, ok: boolean, error?: string) {
+  const st = settingsOf(j.settings);
+  if (!st.chain || (st.chain === 'base' && !ok)) return;
+  const v = await one<SpirulaVersion>('SELECT * FROM spirula_versions WHERE id = ?', j.version_id);
+  if (!v) return;
+  const jid = newId(12), now = Date.now();
+  const toFixer = st.chain === 'base';
+  const next: Settings = toFixer
+    ? { ...st, chain: 'fixer', fixerPrep: true, fromDataset: undefined, useFixer: undefined }
+    : { ...st, chain: undefined, fixerPrep: undefined, fromDataset: true, useFixer: ok };
+  const note = !toFixer && !ok ? `Fixer could not make extra views (${String(error || 'unknown').slice(0, 300)}); publishing without them.\n` : '';
+  await db().prepare('INSERT INTO intus_jobs (id, tour_id, version_id, settings, status, created_by, created, log) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(jid, j.tour_id, j.version_id, JSON.stringify(next), 'queued', j.created_by, now, note).run();
+  const dispatch = await (toFixer ? dispatchToCloud(v, jid, FIXER_ENDPOINT()) : dispatchToCloud(v, jid))
+    .catch((e) => `error: ${String(e?.message || e).slice(0, 200)}`);
+  if (dispatch) await db().prepare('UPDATE intus_jobs SET dispatch = ? WHERE id = ?').bind(dispatch, jid).run();
+}
