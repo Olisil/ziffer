@@ -16,6 +16,12 @@ if (Astro.request.method === 'POST') {
   } catch (e: any) { error = e.message; }
 }
 const tokens = await listTokens(user);
+// The add-on's file name carries its version; viztus.com/blender/latest.json says which one is current.
+let addon = { version: '', url: 'https://viztus.com/blender/latest.json' };
+try {
+  const r = await fetch('https://viztus.com/blender/latest.json', { headers: { 'cache-control': 'no-cache' } });
+  if (r.ok) { const d: any = await r.json(); if (d?.url?.startsWith('https://viztus.com/')) addon = { version: String(d.version), url: d.url }; }
+} catch {}
 const day = (ts: number | null) => (ts ? new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Stockholm' }) : '—');
 ---
 <IntusShell user={user} title="Blender" tab="blender" eyebrow="Viztus Studio · Blender add-on">
@@ -23,7 +29,7 @@ const day = (ts: number | null) => (ts ? new Date(ts).toLocaleDateString('en-GB'
     <h2 style="margin-top:0">Viztus for Blender</h2>
     <p>Bring your tours into Blender 5.3 or later: the splat, the collision model (walls and floors) and the 360 spots, ready to edit and to mix with your own meshes. The add-on adds a Viztus panel in the sidebar (press N) of the 3D viewport.</p>
     <ol>
-      <li><a href="https://viztus.com/blender/viztus-blender.zip">Download the add-on</a> (a .zip, no need to unpack it).</li>
+      <li><a href={addon.url}>Download the add-on{addon.version && ` (version ${addon.version})`}</a> (a .zip, no need to unpack it). Once installed, it tells you when there is a newer version and updates itself from the Viztus panel.</li>
       <li>In Blender: Edit → Preferences → Add-ons → the arrow menu at the top right → <b>Install from Disk…</b> and pick the file.</li>
       <li>Make a token below, and paste it into the add-on's preferences or into the Viztus panel.</li>
     </ol>
