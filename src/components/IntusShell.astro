@@ -7,9 +7,9 @@ import { UserButton } from '@clerk/astro/components';
 import { url } from '../lib/server';
 import { isServiceOwner, type User } from '../lib/users';
 import { isDevUser } from '../lib/page';
-interface Props { user: User; title: string; tab?: 'tours' | 'new'; eyebrow?: string }
+interface Props { user: User; title: string; tab?: 'tours' | 'new' | 'blender'; eyebrow?: string }
 const { user, title, tab, eyebrow } = Astro.props;
-const tabs = [['tours', 'Tours', 'studio'], ['new', 'New tour', 'studio/new']] as const;
+const tabs = [['tours', 'Tours', 'studio'], ['new', 'New tour', 'studio/new'], ['blender', 'Blender', 'studio/blender']] as const;
 ---
 <App title={`${title} · Viztus Studio`}>
   <header class="z-app-header z-intus-header">
@@ -19,7 +19,7 @@ const tabs = [['tours', 'Tours', 'studio'], ['new', 'New tour', 'studio/new']] a
     </a>
     <nav class="z-tabs" aria-label="Views">
       {tabs.map(([k, label, p]) => (
-        <a class="z-tab" href={url(p)} aria-current={tab === k ? 'page' : undefined}>{k === 'tours' ? <Icon name="overview" /> : <span class="z-tab-plus" aria-hidden="true">+</span>}<span class="z-tab-label">{label}</span></a>
+        <a class="z-tab" href={url(p)} aria-current={tab === k ? 'page' : undefined}>{k === 'tours' ? <Icon name="overview" /> : k === 'new' ? <span class="z-tab-plus" aria-hidden="true">+</span> : <span class="z-tab-plus" aria-hidden="true">⬡</span>}<span class="z-tab-label">{label}</span></a>
       ))}
     </nav>
     <div class="z-spacer"></div>

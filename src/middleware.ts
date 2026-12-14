@@ -7,8 +7,8 @@ import { relay, relayed, shouldRelay } from './lib/relay';
 
 // Public, cookieless tracker endpoints never touch Clerk.
 // (and Stripe’s webhook, which is verified by its signature, the MCP endpoint, which takes an agent key,
-// the Viztus GPU workers, which carry the worker key, and the parts of an Viztus upload, which carry a ticket)
-const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`);
+// the Viztus GPU workers, which carry the worker key, the Blender add-on, which carries a personal token, and the parts of an Viztus upload, which carry a ticket)
+const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`) || p.startsWith(`${BASE}/api/addon/`);
 const PUBLIC = [`${BASE}/sign-in`, `${BASE}/sign-up`];
 const isPublic = (p: string) => PUBLIC.some((x) => p === x || p.startsWith(x + '/'));
 
@@ -56,7 +56,7 @@ const localized: MiddlewareHandler = async (context, next) => {
 
 // cloud.viztus.com exists for large files only (see DIRECT_HOME). Everything else belongs on the public address.
 const DIRECT_HOST = new URL(DIRECT_HOME).hostname;
-const onDirect = (p: string) => p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`);
+const onDirect = (p: string) => p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`) || p.startsWith(`${BASE}/api/addon/`);
 
 // studio.viztus.com is a short way in to Viztus Studio, which lives on the public address with the sign-in.
 const STUDIO_HOST = 'studio.viztus.com';

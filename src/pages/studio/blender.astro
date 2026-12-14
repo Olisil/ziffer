@@ -1,0 +1,60 @@
+---
+// The Viztus add-on for Blender: where to get it, and the personal tokens it signs in with.
+import IntusShell from '../../components/IntusShell.astro';
+import { url } from '../../lib/server';
+import { requireIntus } from '../../lib/intus';
+import { createToken, listTokens, MAX_TOKENS, revokeToken } from '../../lib/intus-addon';
+
+const user = await requireIntus(Astro);
+if (user instanceof Response) return user;
+let error = '', fresh = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  try {
+    if (f.get('do') === 'create') fresh = await createToken(user, String(f.get('name') || ''));
+    if (f.get('do') === 'revoke') await revokeToken(user, String(f.get('id') || ''));
+  } catch (e: any) { error = e.message; }
+}
+const tokens = await listTokens(user);
+const day = (ts: number | null) => (ts ? new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Stockholm' }) : '—');
+---
+<IntusShell user={user} title="Blender" tab="blender" eyebrow="Viztus Studio · Blender add-on">
+  <section class="z-card" style="max-width:720px">
+    <h2 style="margin-top:0">Viztus for Blender</h2>
+    <p>Bring your tours into Blender 5.3 or later: the splat, the collision model (walls and floors) and the 360 spots, ready to edit and to mix with your own meshes. The add-on adds a Viztus panel in the sidebar (press N) of the 3D viewport.</p>
+    <ol>
+      <li><a href="https://viztus.com/blender/viztus-blender.zip">Download the add-on</a> (a .zip, no need to unpack it).</li>
+      <li>In Blender: Edit → Preferences → Add-ons → the arrow menu at the top right → <b>Install from Disk…</b> and pick the file.</li>
+      <li>Make a token below, and paste it into the add-on's preferences or into the Viztus panel.</li>
+    </ol>
+  </section>
+  {error && <p class="z-flash bad" role="alert">{error}</p>}
+  {fresh && (
+    <section class="z-card" style="max-width:720px">
+      <h3 style="margin-top:0">Your new token</h3>
+      <p>Copy it now. It is shown once and cannot be looked up again.</p>
+      <p><code style="user-select:all;word-break:break-all" data-no-i18n>{fresh}</code></p>
+    </section>
+  )}
+  <section class="z-card" style="max-width:720px">
+    <h3 style="margin-top:0">Tokens</h3>
+    {tokens.length === 0 ? <p class="muted">No tokens yet.</p> : (
+      <ul style="list-style:none;padding:0;margin:0 0 14px">
+        {tokens.map((t) => (
+          <li style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line, rgba(128,128,128,.25))">
+            <span><b>{t.name}</b> <span class="muted">· ends …<span data-no-i18n>{t.hint}</span> · made {day(t.created)} · last used {day(t.last_used)}</span></span>
+            <form method="post"><input type="hidden" name="do" value="revoke" /><input type="hidden" name="id" value={t.id} /><button class="z-btn" type="submit">Remove</button></form>
+          </li>
+        ))}
+      </ul>
+    )}
+    {tokens.length < MAX_TOKENS && (
+      <form method="post" class="z-form" style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="hidden" name="do" value="create" />
+        <input class="z-input" name="name" placeholder="Name, for example My laptop" maxlength="60" />
+        <button class="z-btn z-btn-primary" type="submit">Make a token</button>
+      </form>
+    )}
+    <p class="muted" style="margin-bottom:0">A token can read your tours, nothing more. Remove it here if a computer is lost.</p>
+  </section>
+</IntusShell>
