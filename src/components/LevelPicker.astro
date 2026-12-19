@@ -1,0 +1,15 @@
+---
+// Chooses which level of a game environment the page is about. Keeps the period and drops a chosen session.
+interface Props { levels: { level: string; sessions: number }[]; current: string | null }
+const { levels, current } = Astro.props;
+const keep = [...Astro.url.searchParams.entries()].filter(([k]) => k !== 'l' && k !== 's');
+---
+{levels.length > 1 && (
+  <form method="get" class="z-tour-picker">
+    {keep.map(([k, v]) => <input type="hidden" name={k} value={v} />)}
+    <label class="z-sr" for="z-level">Level</label>
+    <select class="z-select" id="z-level" name="l" onchange="this.form.submit()" data-no-i18n>
+      {levels.map((l) => <option value={l.level} selected={l.level === current}>{l.level} ({l.sessions})</option>)}
+    </select>
+  </form>
+)}

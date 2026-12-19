@@ -11,7 +11,7 @@ import { SID_RE, pickTour, roomNames, tourStats } from '../../../lib/tours';
 const ctx = await loadEnvPage(Astro);
 if (ctx instanceof Response) return ctx;
 const { env, project, projects, environments, devUser, canEdit } = ctx;
-if (env.kind !== 'tour') return Astro.redirect(url(`e/${env.id}/heatmaps`));
+if (env.kind !== 'tour') return Astro.redirect(url(env.kind === 'game' ? `e/${env.id}/map` : `e/${env.id}/heatmaps`));
 const r = rangeOf(Astro.url);
 const pick = await pickTour(env, Astro.url);
 const s = pick.id ? await tourStats(env.id, pick.id, r.from, r.to, { heat: true }) : null;

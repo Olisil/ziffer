@@ -1,5 +1,5 @@
 // Shared by the public tracker endpoints: site-key lookup and origin checks.
-import { db } from './server';
+import { asEnv, db } from './server';
 
 export type SiteEnv = { id: string; domain: string | null; kind: string; verified_at: number | null; project_id: string };
 const envCache = new Map<string, { env: SiteEnv | null; at: number }>();
@@ -7,7 +7,8 @@ const envCache = new Map<string, { env: SiteEnv | null; at: number }>();
 export async function envForKey(key: string): Promise<SiteEnv | null> {
   const hit = envCache.get(key);
   if (hit && Date.now() - hit.at < 60_000) return hit.env;
-  const env = await db().prepare('SELECT id, domain, kind, verified_at, project_id FROM environments WHERE site_key = ?').bind(key).first<SiteEnv>();
+  const row = await db().prepare('SELECT id, domain, kind, game, verified_at, project_id FROM environments WHERE site_key = ?').bind(key).first<SiteEnv & { game: number }>();
+  const env = row ? asEnv(row) : null;
   envCache.set(key, { env, at: Date.now() });
   return env;
 }

@@ -1,0 +1,85 @@
+---
+import App from '../../../layouts/App.astro';
+import AppHeader from '../../../components/AppHeader.astro';
+import TitleRow from '../../../components/TitleRow.astro';
+import GameEmpty from '../../../components/GameEmpty.astro';
+import LevelPicker from '../../../components/LevelPicker.astro';
+import { loadEnvPage, fmt } from '../../../lib/page';
+import { rangeOf, rangeQuery, url } from '../../../lib/server';
+import { CELL, gameMapOf, gameStats, pickLevel } from '../../../lib/games';
+import { SID_RE } from '../../../lib/tours';
+
+const ctx = await loadEnvPage(Astro);
+if (ctx instanceof Response) return ctx;
+const { env, project, projects, environments, devUser, canEdit } = ctx;
+if (env.kind !== 'game') return Astro.redirect(url(`e/${env.id}`));
+const r = rangeOf(Astro.url);
+const pick = await pickLevel(env, Astro.url);
+const ROUTES = 60;
+const s = pick.id ? await gameStats(env.id, pick.id, r.from, r.to, { heat: true, routes: 400 }) : null;
+const sid = Astro.url.searchParams.get('s');
+const focus = s && sid && SID_RE.test(sid) ? s.list.find((v) => v.sid === sid) ?? null : null;
+const routes = s ? s.list.filter((v) => v.path.length > 1).slice(0, ROUTES).map((v) => ({ sid: v.sid, dur: v.dur, path: v.path })) : [];
+if (focus && focus.path.length > 1 && !routes.some((v) => v.sid === focus.sid)) routes.push({ sid: focus.sid, dur: focus.dur, path: focus.path });
+const map = gameMapOf(env.game_map);
+const props = s && {
+  cell: CELL, foot: s.foot, air: s.air, look: s.look, routes, bounds: s.bounds, focus: focus?.sid ?? null,
+  map: map ? { url: url(`e/${env.id}/map-picture?v=${encodeURIComponent(map.key.slice(-14))}`), b: map.b } : null,
+};
+const json = props ? JSON.stringify(props).replace(/</g, '\\u003c') : '';
+const q = pick.id ? `?${rangeQuery(r)}&l=${encodeURIComponent(pick.id)}` : '';
+const hasHeat = !!s && (s.foot.length > 0 || s.air.length > 0 || s.look.length > 0);
+---
+<App title={`${env.name} · Map`}>
+  <AppHeader projects={projects} project={project} environments={environments} env={env} tab="heatmaps" devUser={devUser} readOnly={ctx.readOnlyReason} />
+  <main class="z-main">
+    <TitleRow eyebrow={`${project.name} · ${env.name} · Game`} site={env} title="Map" range={r.key} showRange />
+    {!pick.id && <GameEmpty envId={env.id} canEdit={canEdit} />}
+    {pick.id && s && (
+      <div class="z-tplan" data-game-map>
+        <div class="z-filterbar">
+          <span class="z-tplan-layers">
+            <label class="z-tplan-layer walk"><input type="checkbox" data-layer="foot" checked /><i></i>On foot</label>
+            <label class="z-tplan-layer air"><input type="checkbox" data-layer="air" checked /><i></i>In the air</label>
+            <label class="z-tplan-layer look"><input type="checkbox" data-layer="look" /><i></i>Looked at</label>
+            <label class="z-tplan-layer path"><input type="checkbox" data-layer="path" /><i></i>Routes</label>
+            {map && <label class="z-tplan-layer path"><input type="checkbox" data-layer="map" checked /><i></i>Map picture</label>}
+          </span>
+          <span class="z-spacer"></span>
+          <LevelPicker levels={pick.levels} current={pick.id} />
+        </div>
+        <section class="z-card z-tplan-card">
+          <div class="z-card-head">
+            <span class="z-card-title" data-no-i18n>{pick.id}</span>
+            <span class="z-card-hint">{fmt.int(s.sessions)} sessions{s.capped ? ' (the newest 250)' : ''}{routes.length >= ROUTES ? ` · routes of the latest ${ROUTES}` : ''}</span>
+          </div>
+          {focus && (
+            <div class="z-tplan-replay">
+              <span class="z-live-dot"></span><span>The session of {fmt.date(focus.started)} {fmt.time(focus.started)}, {fmt.dur(focus.dur)}. Solid line on foot, dashed in the air; it starts at the green dot.</span>
+              <span class="z-spacer"></span>
+              <a class="z-link" href={url(`e/${env.id}/map${q}`)}>Show all sessions</a>
+            </div>
+          )}
+          <div class="z-tplan-stage">
+            <canvas class="z-tplan-bg"></canvas><canvas class="z-tplan-heat"></canvas><canvas class="z-tplan-top"></canvas>
+            <div class="z-gmap-tools">
+              <button type="button" class="z-btn z-btn-secondary" data-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" class="z-btn z-btn-secondary" data-zoom="out" aria-label="Zoom out">−</button>
+              <button type="button" class="z-btn z-btn-secondary" data-zoom="fit">Fit</button>
+            </div>
+            <span class="z-gmap-scale" data-no-i18n></span>
+            {!hasHeat && <p class="z-tplan-note">No movement recorded in this period.</p>}
+          </div>
+          <p class="muted" style="margin:0;font-size:12px">
+            Seen from above: Unreal’s X axis runs to the right and Y downwards. “Looked at” marks the spots in the level that were in the middle of players’ view.
+            {!map && (canEdit ? <> <a class="z-link" href={url(`e/${env.id}/settings#map`)}>Add a picture of the level</a> to see it behind the heat.</> : ' The level has no map picture yet, so the heat is shown on a grid.')}
+          </p>
+          <script type="application/json" set:html={json}></script>
+        </section>
+      </div>
+    )}
+  </main>
+</App>
+<script>
+  import '../../../scripts/game-map';
+</script>

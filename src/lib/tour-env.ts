@@ -15,7 +15,7 @@ export async function envForVisit(named: SiteEnv, origin: string | null, tour: s
   if (!originAllowed(origin, viewerHost())) return named;
   // A visit already under way stays where it began, also when the tour is moved meanwhile.
   const row = await db().prepare(`SELECT e.id, e.domain, e.kind, e.verified_at, e.project_id FROM environments e
-      WHERE e.kind = 'tour' AND e.id = COALESCE((SELECT env_id FROM tour_visits WHERE sid = ?1 AND tour = ?2), (SELECT stats_env FROM intus_tours WHERE id = ?2))`)
+      WHERE e.kind = 'tour' AND e.game = 0 AND e.id = COALESCE((SELECT env_id FROM tour_visits WHERE sid = ?1 AND tour = ?2), (SELECT stats_env FROM intus_tours WHERE id = ?2))`)
     .bind(sid, tour).first<SiteEnv>();
   return row ?? named;
 }
@@ -50,7 +50,7 @@ export async function addTour(u: User, envId: string, tourId: string, move: bool
   // Earlier visits come from the environments that get theirs from the Viztus viewer, in projects the person can edit.
   if (move) todo.push(D.prepare(`UPDATE tour_visits SET env_id = ?1 WHERE tour = ?2 AND env_id <> ?1 AND env_id IN (
       SELECT e.id FROM environments e JOIN project_members m ON m.project_id = e.project_id AND m.user_id = ?3 AND m.access = 'pro'
-      WHERE e.kind = 'tour' AND (e.domain IS NULL OR e.domain = ?4))`).bind(envId, tourId, u.id, viewerHost()));
+      WHERE e.kind = 'tour' AND e.game = 0 AND (e.domain IS NULL OR e.domain = ?4))`).bind(envId, tourId, u.id, viewerHost()));
   const r = await D.batch(todo);
   return { title: t.title, moved: move ? r[2].meta.changes : 0 };
 }

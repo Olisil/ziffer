@@ -182,7 +182,7 @@ export async function adminProject(projectId: string) {
       `SELECT m.user_id, m.access, m.role, m.created, u.email, u.name, u.image_url, COALESCE(u.plan, 'pro') AS plan, u.last_seen
          FROM project_members m LEFT JOIN users u ON u.id = m.user_id WHERE m.project_id = ? ORDER BY m.role = 'owner' DESC, m.created`, projectId),
     all<{ id: string; name: string; kind: string; domain: string | null; created: number; verified_at: number | null; sessions: number; pages: number; last: number | null; versions: number; audit: number | null }>(
-      `SELECT e.id, e.name, e.kind, e.domain, e.created, e.verified_at,
+      `SELECT e.id, e.name, CASE WHEN e.game = 1 THEN 'game' ELSE e.kind END AS kind, e.domain, e.created, e.verified_at,
               (SELECT COUNT(*) FROM sessions s WHERE s.env_id = e.id AND s.started >= ?) AS sessions,
               (SELECT COUNT(*) FROM pageviews v WHERE v.env_id = e.id AND v.ts >= ?) AS pages,
               (SELECT MAX(started) FROM sessions s WHERE s.env_id = e.id) AS last,

@@ -7,9 +7,9 @@ import { relay, relayed, shouldRelay } from './lib/relay';
 import { allowedOrigin, cors, isServicesApi } from './lib/services';
 
 // Public, cookieless tracker endpoints never touch Clerk.
-// (and Stripe’s webhook, which is verified by its signature, the MCP endpoint, which takes an agent key,
+// (the game sessions the Probe package for Unreal sends, which carry the environment's key, and Stripe’s webhook, which is verified by its signature, the MCP endpoint, which takes an agent key,
 // the Viztus GPU workers, which carry the worker key, the Blender add-on, which carries a personal token, and the parts of an Viztus upload, which carry a ticket)
-const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`) || p.startsWith(`${BASE}/api/addon/`);
+const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p.startsWith(`${BASE}/api/game/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`) || p.startsWith(`${BASE}/api/addon/`);
 const PUBLIC = [`${BASE}/sign-in`, `${BASE}/sign-up`];
 const isPublic = (p: string) => PUBLIC.some((x) => p === x || p.startsWith(x + '/')) || isServicesApi(p, BASE);
 

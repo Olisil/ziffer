@@ -7,9 +7,10 @@ import SessionsChart from '../../../components/SessionsChart.astro';
 import Bars from '../../../components/Bars.astro';
 import SessionRow from '../../../components/SessionRow.astro';
 import TourDashboard from '../../../components/TourDashboard.astro';
+import GameDashboard from '../../../components/GameDashboard.astro';
 import InstallSnippet from '../../../components/InstallSnippet.astro';
 import { loadEnvPage, fmt } from '../../../lib/page';
-import { rangeOf, rangeQuery, url } from '../../../lib/server';
+import { KIND_LABEL, rangeOf, rangeQuery, url } from '../../../lib/server';
 import { dashboard } from '../../../lib/stats';
 
 const ctx = await loadEnvPage(Astro);
@@ -28,7 +29,7 @@ const planNow = await planState(project.id);
 <App title={`${env.name} · Dashboard`}>
   <AppHeader projects={projects} project={project} environments={environments} env={env} tab="dashboard" devUser={devUser} readOnly={ctx.readOnlyReason} />
   <main class="z-main">
-    <TitleRow eyebrow={`${project.name} · ${env.name} · ${env.kind === 'web' ? 'Web' : 'Virtual tour'}`} site={env} title="Dashboard" range={r.key} showRange>
+    <TitleRow eyebrow={`${project.name} · ${env.name} · ${KIND_LABEL[env.kind]}`} site={env} title="Dashboard" range={r.key} showRange>
       {env.kind === 'web' && ctx.canEdit && <a class="z-btn z-btn-secondary" href={url(`p/${project.id}/report?e=${env.id}|${r.key === 'custom' ? '30d' : r.key === '24h' ? '7d' : r.key}`)}>Export report</a>}
       {env.kind === 'web' && <a class="z-btn z-btn-secondary" href={url(`e/${env.id}/settings`)}>Install snippet</a>}
     </TitleRow>
@@ -37,6 +38,7 @@ const planNow = await planState(project.id);
       <p class="z-card z-readonly" role="status"><b>This month’s sessions are used up.</b> <span class="muted">The {planNow.limits.name} plan stores {fmt.int(planNow.limits.sessions)} sessions a month, so new visits aren’t stored until next month.</span> <a class="z-link" href={url(`p/${project.id}/settings#plan`)}>See the plans</a></p>
     )}
     {env.kind === 'tour' && <TourDashboard env={env} r={r} canEdit={ctx.canEdit} />}
+    {env.kind === 'game' && <GameDashboard env={env} r={r} canEdit={ctx.canEdit} />}
 
     {data && empty && (
       <section class="z-card">
