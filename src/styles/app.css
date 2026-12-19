@@ -1125,17 +1125,21 @@ a.z-au-dd-row[aria-current="page"] { background: var(--_theme---surface-raised);
 .z-waffle-mark.intus svg { width: 75%; }
 .z-waffle-mark.probe { background: var(--_theme---text); color: var(--_theme---background); }
 .z-waffle-mark.intus { background: #5a3ff2; }
+.z-waffle-mark.chopper { background: #e8772e; }
+.z-waffle-mark.chopper svg { width: 62%; }
 .z-waffle-mark.big { width: 52px; height: 52px; border-radius: 14px; }
 .z-waffle-inline { vertical-align: -2px; }
 .z-start { max-width: 860px; margin: 0 auto; padding-top: 56px; }
 .z-start .z-h1 { margin-bottom: 28px; }
 .z-start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.z-start-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.z-start:has(.three) { max-width: 1080px; }
 .z-start-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px; border-radius: 18px; border: 1px solid var(--_theme---border); background: var(--_theme---surface); color: var(--_theme---text); text-decoration: none; transition: border-color .15s, transform .15s; }
 .z-start-card:hover { border-color: var(--_theme---accent); transform: translateY(-2px); }
 .z-start-card > b { font-family: 'Hubot Sans', Inter, sans-serif; font-size: 22px; font-weight: 650; }
 .z-start-card .z-btn { margin-top: auto; }
 .z-start-note { margin-top: 22px; font-size: 13px; }
-@media (max-width: 720px) { .z-start-grid { grid-template-columns: 1fr; } .z-start { padding-top: 24px; } }
+@media (max-width: 720px) { .z-start-grid, .z-start-grid.three { grid-template-columns: 1fr; } .z-start { padding-top: 24px; } }
 
 /* ---------------------------------------------------------------- Viztus Studio */
 .z-intus-logo { gap: 8px; align-items: baseline !important; }

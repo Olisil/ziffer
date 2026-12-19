@@ -1,14 +1,16 @@
 ---
-// The service switcher at the far left of the header ("waffle"): Probe and Viztus Studio.
-// Only drawn for people who have more than one service.
+// The service switcher at the far left of the header ("waffle"): Probe, Viztus Studio and Chopper.
+// Only drawn for people who have more than one service; each one is listed only for those who may use it.
 import { url } from '../lib/server';
+import { SERVICE_INFO } from '../lib/services';
 import ServiceMark from './ServiceMark.astro';
-interface Props { current: 'probe' | 'intus' }
-const { current } = Astro.props;
+interface Props { current: 'probe' | 'intus'; intus?: boolean; chopper?: boolean }
+const { current, intus = true, chopper = false } = Astro.props;
 const services = [
-  { key: 'probe', name: 'Probe', text: 'Website and tour statistics', href: url('start?go=probe') },
-  { key: 'intus', name: 'Viztus Studio', text: 'Make and manage virtual tours', href: url('start?go=studio') },
-] as const;
+  { key: 'probe', name: 'Probe', text: 'Website and tour statistics', href: url('start?go=probe'), show: true },
+  { key: 'intus', name: 'Viztus Studio', text: 'Make and manage virtual tours', href: url('start?go=studio'), show: intus },
+  { key: 'chopper', name: 'Chopper', text: SERVICE_INFO.chopper.text, href: SERVICE_INFO.chopper.url(), show: chopper },
+].filter((s) => s.show) as { key: 'probe' | 'intus' | 'chopper'; name: string; text: string; href: string }[];
 ---
 <details class="z-waffle">
   <summary aria-label="Switch service" title="Switch service">

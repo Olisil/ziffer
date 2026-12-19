@@ -7,13 +7,15 @@ import { UserButton } from '@clerk/astro/components';
 import { url } from '../lib/server';
 import { isServiceOwner, type User } from '../lib/users';
 import { isDevUser } from '../lib/page';
+import { serviceRole } from '../lib/services';
 interface Props { user: User; title: string; tab?: 'tours' | 'new' | 'blender'; eyebrow?: string }
 const { user, title, tab, eyebrow } = Astro.props;
+const withChopper = !!(await serviceRole(user, 'chopper').catch(() => null));
 const tabs = [['tours', 'Tours', 'studio'], ['new', 'New tour', 'studio/new'], ['blender', 'Blender', 'studio/blender']] as const;
 ---
 <App title={`${title} · Viztus Studio`}>
   <header class="z-app-header z-intus-header">
-    <Waffle current="intus" />
+    <Waffle current="intus" chopper={withChopper} />
     <a class="z-logo z-intus-logo" href={url('studio')} aria-label="Viztus Studio home">
       <span class="z-intus-word">Viztus</span><span class="z-intus-tag">Studio · by Nassau</span>
     </a>

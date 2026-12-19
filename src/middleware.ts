@@ -4,13 +4,14 @@ import type { MiddlewareHandler } from 'astro';
 import { APP_HOME, BASE, DIRECT_HOME } from './lib/server';
 import { LANG_COOKIE, pickLang, translateResponse } from './lib/i18n';
 import { relay, relayed, shouldRelay } from './lib/relay';
+import { allowedOrigin, cors, isServicesApi } from './lib/services';
 
 // Public, cookieless tracker endpoints never touch Clerk.
 // (and Stripe’s webhook, which is verified by its signature, the MCP endpoint, which takes an agent key,
 // the Viztus GPU workers, which carry the worker key, the Blender add-on, which carries a personal token, and the parts of an Viztus upload, which carry a ticket)
 const isTracker = (p: string) => p === `${BASE}/z.js` || p === `${BASE}/api/collect` || p === `${BASE}/api/snap` || p === `${BASE}/favicon.svg` || p === `${BASE}/api/stripe/webhook` || p.startsWith(`${BASE}/api/tour/`) || p === `${BASE}/api/mcp` || p.startsWith(`${BASE}/api/mcp/`) || p === `${BASE}/api/migrate/export` || p.startsWith(`${BASE}/api/intus-worker/`) || p.startsWith(`${BASE}/api/intus-upload/`) || p.startsWith(`${BASE}/api/addon/`);
 const PUBLIC = [`${BASE}/sign-in`, `${BASE}/sign-up`];
-const isPublic = (p: string) => PUBLIC.some((x) => p === x || p.startsWith(x + '/'));
+const isPublic = (p: string) => PUBLIC.some((x) => p === x || p.startsWith(x + '/')) || isServicesApi(p, BASE);
 
 const withClerk = clerkMiddleware((auth, context) => {
   const { userId } = auth();
@@ -71,8 +72,14 @@ const routed: MiddlewareHandler = (context, next) => {
   if (isTracker(context.url.pathname)) return next();
   if ((context.request.method === 'GET' || context.request.method === 'HEAD') && OLD_HOSTS.has(publicHost(context.request, context.url)))
     return Response.redirect(`${APP_HOME}${context.url.pathname}${context.url.search}`, 301);
+  // Other Nassau services (Chopper on nassau.se) ask about access from the browser: answer the CORS preflight here,
+  // and accept their writes when they come from an allowed Nassau page with a sign-in token in the header
+  // (a token a cross-site form can't send, so CSRF doesn't apply).
+  const svc = isServicesApi(context.url.pathname, BASE);
+  if (svc && context.request.method === 'OPTIONS') return cors(context.request, new Response(null, { status: 204 }));
+  const bearerFromNassau = svc && allowedOrigin(context.request.headers.get('Origin')) && /^Bearer\s+\S+/i.test(context.request.headers.get('Authorization') || '');
   // CSRF: app forms and APIs only accept same-origin writes.
-  if (UNSAFE.has(context.request.method) && !sameOrigin(context.request, context.url)) {
+  if (UNSAFE.has(context.request.method) && !bearerFromNassau && !sameOrigin(context.request, context.url)) {
     return new Response('Cross-site request blocked', { status: 403 });
   }
   if (import.meta.env.DEV && (env as any).ZIFFER_DEV_USER) return devBypass(context, next);

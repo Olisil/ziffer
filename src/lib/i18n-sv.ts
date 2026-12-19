@@ -523,6 +523,8 @@ export const SV: Record<string, string> = {
   'Make virtual tours from 360 video, manage rooms, texts and links.': 'Skapa virtuella visningar från 360-video och hantera rum, texter och länkar.',
   'Statistics for websites and tours: visitors, heatmaps, sessions and audits.': 'Statistik för webbplatser och visningar: besökare, värmekartor, sessioner och granskningar.',
   'Switch at any time with the': 'Byt när du vill med', 'menu at the top left.': 'menyn uppe till vänster.',
+  'Open Chopper': 'Öppna Chopper', 'Plan kitchens: room, cabinets and photoreal 3D': 'Planera kök: rum, skåp och fotorealistisk 3D',
+  'Plan kitchens: draw the room, place cabinets and appliances, and render it in 3D.': 'Planera kök: rita rummet, placera skåp och vitvaror och rendera i 3D.',
   'New tour': 'Ny visning', '+ New tour': '+ Ny visning', 'Viztus Studio · all tours': 'Viztus Studio · alla visningar',
   'No tours yet': 'Inga visningar än', 'Make the first tour': 'Skapa den första visningen', 'Details': 'Detaljer', 'Open tour ↗': 'Öppna visningen ↗',
   'A tour starts with a 360 video (or photos) walked through the home. Upload it, and Viztus makes the walkable tour and its link.': 'En visning börjar med en 360-video (eller foton) där man går igenom bostaden. Ladda upp den, så gör Viztus den gångbara visningen och dess länk.',

@@ -1,10 +1,12 @@
 ---
-// After signing in, people with Viztus pick where to go: Viztus Studio or Probe.
-// The choice is remembered for the browser session, so the Probe logo keeps leading to Probe.
+// After signing in, people with more than one Nassau service pick where to go: Viztus Studio, Probe or Chopper.
+// The choice between Probe and Viztus is remembered for the browser session, so the Probe logo keeps leading to Probe.
+// Chopper lives on nassau.se/chopper; it shows here only for people who have access to it.
 import App from '../layouts/App.astro';
 import Logo from '../components/Logo.astro';
 import ServiceMark from '../components/ServiceMark.astro';
 import { hasIntus } from '../lib/intus';
+import { serviceRole, SERVICE_INFO } from '../lib/services';
 import { url } from '../lib/server';
 import { me } from '../lib/users';
 import { UserButton } from '@clerk/astro/components';
@@ -14,13 +16,16 @@ const SVC_COOKIE = 'probe-svc';
 const u = await me(Astro);
 if (!u) return Astro.redirect(url('sign-in'));
 const intus = await hasIntus(u);
+const chopper = !!(await serviceRole(u, 'chopper').catch(() => null));
 const go = Astro.url.searchParams.get('go');
-if (!intus || go === 'probe' || go === 'studio' || go === 'intus') {
+if (go === 'chopper' && chopper) return Astro.redirect(SERVICE_INFO.chopper.url());
+if ((!intus && !chopper) || go === 'probe' || ((go === 'studio' || go === 'intus') && intus)) {
   const where = intus && go !== 'probe' ? 'intus' : 'probe';
   Astro.cookies.set(SVC_COOKIE, where, { path: '/', httpOnly: true, sameSite: 'lax', secure: Astro.url.protocol === 'https:' });
   return Astro.redirect(where === 'intus' ? url('studio') : url(''));
 }
 const first = (u.name || u.email || '').split(/[\s@]/)[0];
+const count = 1 + (intus ? 1 : 0) + (chopper ? 1 : 0);
 ---
 <App title="Choose a service">
   <header class="z-app-header z-start-header">
@@ -31,19 +36,25 @@ const first = (u.name || u.email || '').split(/[\s@]/)[0];
   <main class="z-main z-start">
     <div class="z-eyebrow">Signed in{first ? ` as ${first}` : ''}</div>
     <h1 class="z-h1">Where do you want to go?</h1>
-    <div class="z-start-grid">
-      <a class="z-start-card intus" href={url('start?go=studio')}>
+    <div class:list={['z-start-grid', { three: count === 3 }]}>
+      {intus && <a class="z-start-card intus" href={url('start?go=studio')}>
         <ServiceMark service="intus" big />
         <b>Viztus Studio</b>
         <span class="muted">Make virtual tours from 360 video, manage rooms, texts and links.</span>
         <span class="z-btn z-btn-primary">Open Viztus Studio</span>
-      </a>
+      </a>}
       <a class="z-start-card probe" href={url('start?go=probe')}>
         <ServiceMark service="probe" big />
         <b>Probe</b>
         <span class="muted">Statistics for websites and tours: visitors, heatmaps, sessions and audits.</span>
         <span class="z-btn z-btn-secondary">Open Probe</span>
       </a>
+      {chopper && <a class="z-start-card chopper" href={url('start?go=chopper')}>
+        <ServiceMark service="chopper" big />
+        <b>Chopper</b>
+        <span class="muted">Plan kitchens: draw the room, place cabinets and appliances, and render it in 3D.</span>
+        <span class="z-btn z-btn-secondary">Open Chopper</span>
+      </a>}
     </div>
     <p class="muted z-start-note">Switch at any time with the <svg class="z-waffle-inline" width="14" height="14" viewBox="0 0 18 18" fill="currentColor" aria-label="waffle">{[3, 9, 15].flatMap((y) => [3, 9, 15].map((x) => <circle cx={x} cy={y} r="1.7" />))}</svg> menu at the top left.</p>
   </main>
