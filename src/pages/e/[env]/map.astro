@@ -6,7 +6,8 @@ import GameEmpty from '../../../components/GameEmpty.astro';
 import LevelPicker from '../../../components/LevelPicker.astro';
 import { loadEnvPage, fmt } from '../../../lib/page';
 import { rangeOf, rangeQuery, url } from '../../../lib/server';
-import { CELL, gameMapOf, gameStats, pickLevel } from '../../../lib/games';
+import { CELL, CELL_Z, gameMapOf, gameStats, modelKey, pickLevel } from '../../../lib/games';
+import { bucket } from '../../../lib/snapshots';
 import { SID_RE } from '../../../lib/tours';
 
 const ctx = await loadEnvPage(Astro);
@@ -22,13 +23,20 @@ const focus = s && sid && SID_RE.test(sid) ? s.list.find((v) => v.sid === sid) ?
 const routes = s ? s.list.filter((v) => v.path.length > 1).slice(0, ROUTES).map((v) => ({ sid: v.sid, dur: v.dur, path: v.path })) : [];
 if (focus && focus.path.length > 1 && !routes.some((v) => v.sid === focus.sid)) routes.push({ sid: focus.sid, dur: focus.dur, path: focus.path });
 const map = gameMapOf(env.game_map);
-const props = s && {
-  cell: CELL, foot: s.foot, air: s.air, look: s.look, routes, bounds: s.bounds, focus: focus?.sid ?? null,
-  map: map ? { url: url(`e/${env.id}/map-picture?v=${encodeURIComponent(map.key.slice(-14))}`), b: map.b } : null,
-};
+const model = pick.id ? await bucket()?.head(modelKey(env.id, pick.id)).catch(() => null) : null;
+const has3 = !!s && (s.foot3.length > 0 || s.air3.length > 0 || s.look3.length > 0);
+// With heights or a model the 3D view comes first; the view from above is always one click away.
+const want = Astro.url.searchParams.get('v');
+const view: '2d' | '3d' = want === '3d' || want === '2d' ? want : has3 || model ? '3d' : '2d';
+const mapProp = map ? { url: url(`e/${env.id}/map-picture?v=${encodeURIComponent(map.key.slice(-14))}`), b: map.b } : null;
+const props = s && (view === '3d'
+  ? { cell: CELL, cellZ: CELL_Z, foot: s.foot3, air: s.air3, look: s.look3, routes, focus: focus?.sid ?? null, map: mapProp,
+      model: model && pick.id ? url(`e/${env.id}/model?l=${encodeURIComponent(pick.id)}&v=${model.uploaded.getTime().toString(36)}`) : null }
+  : { cell: CELL, foot: s.foot, air: s.air, look: s.look, routes, bounds: s.bounds, focus: focus?.sid ?? null, map: mapProp });
 const json = props ? JSON.stringify(props).replace(/</g, '\\u003c') : '';
 const q = pick.id ? `?${rangeQuery(r)}&l=${encodeURIComponent(pick.id)}` : '';
 const hasHeat = !!s && (s.foot.length > 0 || s.air.length > 0 || s.look.length > 0);
+const sq = focus ? `&s=${focus.sid}` : '';
 ---
 <App title={`${env.name} · Map`}>
   <AppHeader projects={projects} project={project} environments={environments} env={env} tab="heatmaps" devUser={devUser} readOnly={ctx.readOnlyReason} />
@@ -36,16 +44,22 @@ const hasHeat = !!s && (s.foot.length > 0 || s.air.length > 0 || s.look.length >
     <TitleRow eyebrow={`${project.name} · ${env.name} · Game`} site={env} title="Map" range={r.key} showRange />
     {!pick.id && <GameEmpty envId={env.id} canEdit={canEdit} />}
     {pick.id && s && (
-      <div class="z-tplan" data-game-map>
+      <div class="z-tplan" {...(view === '3d' ? { 'data-game-map3d': '' } : { 'data-game-map': '' })}>
         <div class="z-filterbar">
           <span class="z-tplan-layers">
             <label class="z-tplan-layer walk"><input type="checkbox" data-layer="foot" checked /><i></i>On foot</label>
             <label class="z-tplan-layer air"><input type="checkbox" data-layer="air" checked /><i></i>In the air</label>
             <label class="z-tplan-layer look"><input type="checkbox" data-layer="look" /><i></i>Looked at</label>
             <label class="z-tplan-layer path"><input type="checkbox" data-layer="path" /><i></i>Routes</label>
-            {map && <label class="z-tplan-layer path"><input type="checkbox" data-layer="map" checked /><i></i>Map picture</label>}
+            {map && (view === '2d' || !model) && <label class="z-tplan-layer path"><input type="checkbox" data-layer="map" checked /><i></i>Map picture</label>}
+            {view === '3d' && model && <label class="z-tplan-layer path"><input type="checkbox" data-layer="model" checked /><i></i>Model</label>}
+            {view === '3d' && model && <label class="z-tplan-layer path"><input type="checkbox" data-layer="xray" /><i></i>See-through</label>}
           </span>
           <span class="z-spacer"></span>
+          <nav class="z-seg" aria-label="View">
+            <a href={url(`e/${env.id}/map${q}&v=3d${sq}`)} aria-current={String(view === '3d')}>3D</a>
+            <a href={url(`e/${env.id}/map${q}&v=2d${sq}`)} aria-current={String(view === '2d')}>From above</a>
+          </nav>
           <LevelPicker levels={pick.levels} current={pick.id} />
         </div>
         <section class="z-card z-tplan-card">
@@ -55,25 +69,51 @@ const hasHeat = !!s && (s.foot.length > 0 || s.air.length > 0 || s.look.length >
           </div>
           {focus && (
             <div class="z-tplan-replay">
-              <span class="z-live-dot"></span><span>The session of {fmt.date(focus.started)} {fmt.time(focus.started)}, {fmt.dur(focus.dur)}. Solid line on foot, dashed in the air; it starts at the green dot.</span>
+              <span class="z-live-dot"></span><span>The session of {fmt.date(focus.started)} {fmt.time(focus.started)}, {fmt.dur(focus.dur)}. {view === '3d' ? 'Dark line on foot, blue in the air; it starts at the green dot and ends at the red one.' : 'Solid line on foot, dashed in the air; it starts at the green dot.'}</span>
               <span class="z-spacer"></span>
               <a class="z-link" href={url(`e/${env.id}/map${q}`)}>Show all sessions</a>
             </div>
           )}
-          <div class="z-tplan-stage">
-            <canvas class="z-tplan-bg"></canvas><canvas class="z-tplan-heat"></canvas><canvas class="z-tplan-top"></canvas>
-            <div class="z-gmap-tools">
-              <button type="button" class="z-btn z-btn-secondary" data-zoom="in" aria-label="Zoom in">+</button>
-              <button type="button" class="z-btn z-btn-secondary" data-zoom="out" aria-label="Zoom out">−</button>
-              <button type="button" class="z-btn z-btn-secondary" data-zoom="fit">Fit</button>
+          {view === '2d' && (
+            <div class="z-tplan-stage">
+              <canvas class="z-tplan-bg"></canvas><canvas class="z-tplan-heat"></canvas><canvas class="z-tplan-top"></canvas>
+              <div class="z-gmap-tools">
+                <button type="button" class="z-btn z-btn-secondary" data-zoom="in" aria-label="Zoom in">+</button>
+                <button type="button" class="z-btn z-btn-secondary" data-zoom="out" aria-label="Zoom out">−</button>
+                <button type="button" class="z-btn z-btn-secondary" data-zoom="fit">Fit</button>
+              </div>
+              <span class="z-gmap-scale" data-no-i18n></span>
+              {!hasHeat && <p class="z-tplan-note">No movement recorded in this period.</p>}
             </div>
-            <span class="z-gmap-scale" data-no-i18n></span>
-            {!hasHeat && <p class="z-tplan-note">No movement recorded in this period.</p>}
-          </div>
-          <p class="muted" style="margin:0;font-size:12px">
-            Seen from above: Unreal’s X axis runs to the right and Y downwards. “Looked at” marks the spots in the level that were in the middle of players’ view.
-            {!map && (canEdit ? <> <a class="z-link" href={url(`e/${env.id}/settings#map`)}>Add a picture of the level</a> to see it behind the heat.</> : ' The level has no map picture yet, so the heat is shown on a grid.')}
-          </p>
+          )}
+          {view === '3d' && (
+            <div class="z-tplan-stage z-g3d-stage">
+              <div class="z-g3d-view"></div>
+              <div class="z-gmap-tools">
+                <button type="button" class="z-btn z-btn-secondary" data-zoom="in" aria-label="Zoom in">+</button>
+                <button type="button" class="z-btn z-btn-secondary" data-zoom="out" aria-label="Zoom out">−</button>
+                <button type="button" class="z-btn z-btn-secondary" data-zoom="fit">Fit</button>
+                <button type="button" class="z-btn z-btn-secondary" data-zoom="top">From above</button>
+              </div>
+              <p class="z-tplan-note" data-g3d="loading" hidden>Loading the model…</p>
+              <p class="z-tplan-note" data-g3d="badmodel" hidden>The 3D model could not be read, so the heat is shown on its own.</p>
+              <p class="z-tplan-note" data-g3d="nowebgl" hidden>This browser can’t show 3D here. Use the view from above.</p>
+              {!hasHeat && <p class="z-tplan-note">No movement recorded in this period.</p>}
+              {hasHeat && !has3 && <p class="z-tplan-note">These sessions were recorded before heights were stored. New sessions show up here in 3D.</p>}
+            </div>
+          )}
+          {view === '2d' && (
+            <p class="muted" style="margin:0;font-size:12px">
+              Seen from above: Unreal’s X axis runs to the right and Y downwards. “Looked at” marks the spots in the level that were in the middle of players’ view.
+              {!map && (canEdit ? <> <a class="z-link" href={url(`e/${env.id}/settings#map`)}>Add a picture of the level</a> to see it behind the heat.</> : ' The level has no map picture yet, so the heat is shown on a grid.')}
+            </p>
+          )}
+          {view === '3d' && (
+            <p class="muted" style="margin:0;font-size:12px">
+              Drag to turn, scroll to zoom, right-drag or two fingers to move. Double-click a spot to turn around it. Each block is {CELL} × {CELL} m and {CELL_Z} m high; the brighter and larger it is, the more time was spent there. “Looked at” marks what was in the middle of players’ view.
+              {!model && (canEdit ? <> <a class="z-link" href={url(`e/${env.id}/settings#model`)}>Add a 3D model of the level</a> to see it under the heat.</> : ' The level has no 3D model yet, so the heat is shown on its own.')}
+            </p>
+          )}
           <script type="application/json" set:html={json}></script>
         </section>
       </div>
@@ -82,4 +122,6 @@ const hasHeat = !!s && (s.foot.length > 0 || s.air.length > 0 || s.look.length >
 </App>
 <script>
   import '../../../scripts/game-map';
+  // The 3D view brings a 3D library with it, so it is only fetched when that view is shown.
+  if (document.querySelector('[data-game-map3d]')) import('../../../scripts/game-map3d');
 </script>
