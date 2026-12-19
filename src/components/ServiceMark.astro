@@ -8,5 +8,5 @@ const [w, h, paths] = service === 'probe' ? [SYMBOL_W, LOGO_H, SYMBOL_PATHS] as 
   : [VIZTUS_SYMBOL_W, VIZTUS_SYMBOL_H, [VIZTUS_SYMBOL_PATH]] as const;
 ---
 <span class:list={['z-waffle-mark', service, { big }]} aria-hidden="true">
-  <svg viewBox={`0 0 ${w} ${h}`} fill="currentColor" fill-rule="evenodd">{paths.map((d) => <path d={d} />)}</svg>
+  <svg viewBox={service === 'chopper' ? '-5 0 288 288' : `0 0 ${w} ${h}`} fill="currentColor">{paths.map((d) => <path d={d} />)}</svg>
 </span>
