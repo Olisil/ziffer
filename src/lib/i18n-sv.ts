@@ -1,6 +1,13 @@
 // Swedish UI text. Keys are the English text exactly as rendered (whitespace collapsed).
 // Dynamic text (numbers, names, dates) is handled by RULES below; anything not found stays in English.
 export const SV: Record<string, string> = {
+  // Game map in 3D
+  'From above': 'Uppifrån', 'Model': 'Modell', 'See-through': 'Genomskinlig', '3D model': '3D-modell', 'Save model': 'Spara modellen',
+  'The level under the heat in the 3D view of the Map page': 'Banan under värmen i kartans 3D-vy', 'Loading the model…': 'Läser in modellen…',
+  'The 3D model could not be read, so the heat is shown on its own.': '3D-modellen gick inte att läsa, så värmen visas för sig.',
+  'This browser can’t show 3D here. Use the view from above.': 'Den här webbläsaren kan inte visa 3D här. Använd vyn uppifrån.',
+  'These sessions were recorded before heights were stored. New sessions show up here in 3D.': 'De här sessionerna spelades in innan höjder sparades. Nya sessioner visas här i 3D.',
+  'Play the level once with the tracker in place; it then shows up here and can be given a model.': 'Spela banan en gång med spåraren på plats; då dyker den upp här och kan få en modell.',
   // Game environments (Unreal)
   'Game': 'Spel', 'Game environment': 'Spelmiljö', 'Level': 'Bana', 'On foot': 'Till fots', 'In the air': 'I luften', 'Swimming': 'Simmar', 'Distance': 'Sträcka',
   'How players move': 'Hur spelarna rör sig', 'Share of the time · distance': 'Andel av tiden · sträcka', 'See where on the map': 'Se var på kartan',

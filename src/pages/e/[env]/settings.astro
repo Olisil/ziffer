@@ -11,7 +11,7 @@ import { bucket } from '../../../lib/snapshots';
 import { CLAIM_DAYS, conflictMessage, domainConflict, type Conflict } from '../../../lib/claims';
 import { fmt } from '../../../lib/page';
 import { cleanBase } from '../../../lib/tours';
-import { gameMapOf } from '../../../lib/games';
+import { LEVEL_RE, MODEL_MAX, gameLevels, gameMapOf, modelKey } from '../../../lib/games';
 import { KIND_LABEL } from '../../../lib/server';
 import { addTour, myTours, removeTour, toursIn } from '../../../lib/tour-env';
 
@@ -55,6 +55,26 @@ if (Astro.request.method === 'POST') {
       await db().prepare('UPDATE environments SET game_map = ? WHERE id = ?').bind(JSON.stringify({ key, b }), env.id).run();
       return Astro.redirect(`${url(`e/${env.id}/settings`)}?saved=1#map`);
     }
+  } else if (action === 'gameModel' && env.kind === 'game' && canEdit) {
+    // The 3D model of one level, shown under the heat on the Map page.
+    const file = form.get('model'), level = String(form.get('level') || '').trim();
+    const ok = file instanceof File && file.size > 0;
+    if (!LEVEL_RE.test(level)) error = 'Choose the level the model shows.';
+    else if (!ok) error = 'Choose a .glb file.';
+    else if ((file as File).size > MODEL_MAX) error = `The model can be at most ${MODEL_MAX / 1024 / 1024} MB. Export it with fewer polygons and without textures.`;
+    else if (!bucket()) error = 'Models can’t be stored on this deployment.';
+    else {
+      const buf = await (file as File).arrayBuffer();
+      if (new TextDecoder().decode(buf.slice(0, 4)) !== 'glTF') error = 'That is not a .glb file. Export the level as binary glTF (.glb).';
+      else {
+        await bucket()!.put(modelKey(env.id, level), buf, { httpMetadata: { contentType: 'model/gltf-binary' } });
+        return Astro.redirect(`${url(`e/${env.id}/settings`)}?saved=1#model`);
+      }
+    }
+  } else if (action === 'gameModelRemove' && env.kind === 'game' && canEdit) {
+    const level = String(form.get('level') || '');
+    if (LEVEL_RE.test(level)) await bucket()?.delete(modelKey(env.id, level)).catch(() => {});
+    return Astro.redirect(`${url(`e/${env.id}/settings`)}?saved=1#model`);
   } else if (action === 'gameMapRemove' && env.kind === 'game' && canEdit) {
     const old = gameMapOf(env.game_map);
     if (old) await bucket()?.delete(old.key).catch(() => {});
@@ -84,6 +104,10 @@ if (Astro.request.method === 'POST') {
       if (snaps.results.length) await bucket()?.delete(snaps.results.map((r) => r.r2_key));
       const oldMap = gameMapOf(env.game_map);
       if (oldMap) await bucket()?.delete(oldMap.key).catch(() => {});
+      if (env.kind === 'game') {
+        const models = await bucket()?.list({ prefix: `game/${env.id}/model/` }).catch(() => null);
+        if (models?.objects.length) await bucket()?.delete(models.objects.map((o) => o.key)).catch(() => {});
+      }
       await db().batch([
         db().prepare('DELETE FROM snapshots WHERE env_id = ?').bind(env.id),
         db().prepare('DELETE FROM clicks WHERE env_id = ?').bind(env.id),
@@ -105,6 +129,8 @@ const tourLast = env.kind === 'tour' ? await db().prepare('SELECT MAX(updated) A
 const tourEndpoint = new URL(url(`api/tour/${env.site_key}`), appOrigin(Astro.request)).href;
 const gameEndpoint = new URL(url('api/game'), appOrigin(Astro.request)).href;
 const gameMap = env.kind === 'game' ? gameMapOf(env.game_map) : null;
+const gameLevelList = env.kind === 'game' ? await gameLevels(env.id) : [];
+const gameModels = env.kind === 'game' && bucket() ? ((await bucket()!.list({ prefix: `game/${env.id}/model/` }).catch(() => null))?.objects ?? []).map((o) => ({ level: o.key.slice(o.key.lastIndexOf('/') + 1, -4), size: o.size, uploaded: o.uploaded.getTime() })) : [];
 const gameLast = env.kind === 'game' ? await db().prepare('SELECT MAX(updated) AS last, COUNT(*) AS n FROM tour_visits WHERE env_id = ?').bind(env.id).first<{ last: number | null; n: number }>() : null;
 const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
 ---
@@ -230,6 +256,37 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
           </form>
         )}
         {canEdit && gameMap && <form method="post" style="margin:0"><input type="hidden" name="action" value="gameMapRemove" /><button class="z-btn z-btn-secondary" type="submit">Remove the picture</button></form>}
+      </section>
+    )}
+    {env.kind === 'game' && (
+      <section class="z-card" id="model">
+        <div class="z-card-head"><span class="z-card-title">3D model</span><span class="z-card-hint">The level under the heat in the 3D view of the Map page</span></div>
+        <p class="muted" style="margin:0;font-size:13px">A simple model of the level as a binary glTF file (.glb), one per level. Export it from Unreal (File → Export, glTF) or from the program the level was made in, with few polygons and without textures. Unreal’s own export already has the right size and direction. Without a model the 3D view shows the heat and the routes on their own.</p>
+        {gameModels.length > 0 && (
+          <ul class="z-list" style="margin:0;padding:0;list-style:none;display:grid;gap:8px">
+            {gameModels.map((m) => (
+              <li style="display:flex;gap:12px;align-items:center">
+                <span class="z-st pass"></span><span><b data-no-i18n>{m.level}</b> <span class="muted">{(m.size / 1024 / 1024).toFixed(1)} MB, added {fmt.date(m.uploaded)}</span></span>
+                <span class="z-spacer"></span>
+                {canEdit && <form method="post" style="margin:0"><input type="hidden" name="action" value="gameModelRemove" /><input type="hidden" name="level" value={m.level} /><button class="z-btn z-btn-secondary" type="submit">Remove</button></form>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canEdit && (gameLevelList.length > 0
+          ? <form method="post" enctype="multipart/form-data" class="z-form">
+              <input type="hidden" name="action" value="gameModel" />
+              <div class="z-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px">
+                <label class="z-field">Level
+                  <select class="z-input" name="level" data-no-i18n>{gameLevelList.map((l) => <option value={l.level}>{l.level}</option>)}</select>
+                </label>
+                <label class="z-field">Model <small>.glb, at most {MODEL_MAX / 1024 / 1024} MB. A new file replaces the level’s current one.</small>
+                  <input class="z-input" type="file" name="model" accept=".glb,model/gltf-binary" required />
+                </label>
+              </div>
+              <div style="display:flex;gap:10px"><button class="z-btn z-btn-primary" type="submit">Save model</button></div>
+            </form>
+          : <p class="muted" style="margin:0;font-size:13px">Play the level once with the tracker in place; it then shows up here and can be given a model.</p>)}
       </section>
     )}
 

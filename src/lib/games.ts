@@ -5,7 +5,8 @@ import { db } from './server';
 import { MIN_SECONDS } from './tours';
 
 export const LEVEL_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$/;
-export const CELL = 4;            // metres per heat cell
+export const CELL = 4;            // metres per heat cell, sideways
+export const CELL_Z = 2;          // metres per heat cell, in height: low enough to tell two floors apart
 const MAX_GAP = 3;                // seconds: a longer pause between two samples is not counted as time on the spot
 const PATH_STEP = 1;              // seconds between stored route points
 const PATH_MAX = 600;             // route points per session; a longer play is thinned out
@@ -15,8 +16,8 @@ const CELLS_MAX = 1500;           // heat cells per layer and session
 export type Mode = 0 | 1 | 2 | 3;
 export type GameData = {
   v: 1; engine: string; dur: number; n: number;
-  foot: Record<string, number>; air: Record<string, number>; look: Record<string, number>;
-  path: [number, number, number, number][];            // t, x, y, mode
+  foot: Record<string, number>; air: Record<string, number>; look: Record<string, number>;   // cell "x,y,z" (older sessions: "x,y") -> seconds or looks
+  path: number[][];                                    // t, x, y, mode, z (older sessions have no z)
   secs: [number, number, number, number];              // per mode
   dist: [number, number, number, number];              // metres per mode
   b: [number, number, number, number] | null;          // minX, minY, maxX, maxY of where the player has been
@@ -25,7 +26,7 @@ export type GameData = {
 };
 export const blankGame = (engine = 'unreal'): GameData => ({ v: 1, engine, dur: 0, n: 0, foot: {}, air: {}, look: {}, path: [], secs: [0, 0, 0, 0], dist: [0, 0, 0, 0], b: null, last: null, step: PATH_STEP });
 
-const cellOf = (x: number, y: number) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+const cellOf = (x: number, y: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)},${Math.floor(z / CELL_Z)}`;
 const bump = (m: Record<string, number>, k: string, v: number) => { if (k in m || Object.keys(m).length < CELLS_MAX) m[k] = Math.round(((m[k] || 0) + v) * 10) / 10; };
 
 /**
@@ -46,14 +47,14 @@ export function addSamples(d: GameData, s: string) {
     const dt = d.last ? Math.min(MAX_GAP, t - d.last[0]) : 0;
     if (d.last && t - d.last[0] <= MAX_GAP) d.dist[mode] = Math.round((d.dist[mode] + Math.hypot(x - d.last[1], y - d.last[2], z - d.last[3])) * 10) / 10;
     d.secs[mode] = Math.round((d.secs[mode] + dt) * 10) / 10;
-    if (dt > 0) bump(mode === 1 ? d.air : d.foot, cellOf(x, y), dt);
+    if (dt > 0) bump(mode === 1 ? d.air : d.foot, cellOf(x, y, z), dt);
     if (f.length >= 10 && f[7] !== '' && f[8] !== '') {
-      const hx = Number(f[7]) / 100, hy = Number(f[8]) / 100;
-      if (Number.isFinite(hx) && Number.isFinite(hy) && Math.abs(hx) < 1e6 && Math.abs(hy) < 1e6) bump(d.look, cellOf(hx, hy), 1);
+      const hx = Number(f[7]) / 100, hy = Number(f[8]) / 100, hz = Number(f[9]) / 100;
+      if ([hx, hy, hz].every(Number.isFinite) && Math.abs(hx) < 1e6 && Math.abs(hy) < 1e6 && Math.abs(hz) < 1e6) bump(d.look, cellOf(hx, hy, hz), 1);
     }
     const lp = d.path[d.path.length - 1];
     if (!lp || t - lp[0] >= d.step) {
-      d.path.push([Math.round(t * 10) / 10, Math.round(x * 10) / 10, Math.round(y * 10) / 10, mode]);
+      d.path.push([Math.round(t * 10) / 10, Math.round(x * 10) / 10, Math.round(y * 10) / 10, mode, Math.round(z * 10) / 10]);
       if (d.path.length > PATH_MAX) { d.path = d.path.filter((_, i) => i % 2 === 0); d.step *= 2; }
     }
     d.b = d.b ? [Math.min(d.b[0], x), Math.min(d.b[1], y), Math.max(d.b[2], x), Math.max(d.b[3], y)] : [x, y, x, y];
@@ -77,7 +78,7 @@ export const gameMapOf = (v: string | null | undefined): GameMap | null => {
 
 /* ---------- what the sessions add up to ---------- */
 type Row = { sid: string; tour: string; started: number; dur: number; device: string | null; country: string | null; data: string };
-export type GameSession = { sid: string; started: number; dur: number; device: string | null; country: string | null; air: number; dist: number; path: [number, number, number, number][] };
+export type GameSession = { sid: string; started: number; dur: number; device: string | null; country: string | null; air: number; dist: number; path: number[][] };
 const median = (a: number[]) => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 
 export async function gameLevels(env: string) {
@@ -89,6 +90,20 @@ export async function gameTotals(env: string, level: string, from: number, to: n
   return (await db().prepare(`SELECT COUNT(*) AS sessions, COALESCE(AVG(dur), 0) AS avg FROM tour_visits WHERE env_id = ? AND tour = ? AND started >= ? AND started < ? AND dur >= ${MIN_SECONDS}`)
     .bind(env, level, from, to).first<{ sessions: number; avg: number }>())!;
 }
+
+const SOLID_MAX = 30000;          // cells per layer sent to the 3D map: the ones with most time or looks
+/** Seen from above: cells that only differ in height are added together. */
+const flat = (m: Map<string, number>): [string, number][] => {
+  const o = new Map<string, number>();
+  for (const [k, v] of m) { const i = k.indexOf(','), j = k.indexOf(',', i + 1), k2 = j < 0 ? k : k.slice(0, j); o.set(k2, (o.get(k2) || 0) + v); }
+  return [...o.entries()];
+};
+/** With height: only cells that carry one (sessions recorded before heights were stored have none). */
+const solid = (m: Map<string, number>): [string, number][] => {
+  const o: [string, number][] = [];
+  for (const e of m) if (e[0].split(',').length === 3) o.push([e[0], Math.round(e[1] * 10) / 10]);
+  return o.length > SOLID_MAX ? o.sort((a, b) => b[1] - a[1]).slice(0, SOLID_MAX) : o;
+};
 
 /** Adds up a level's sessions in a period. The newest `limit` are read; heat cells and routes only when asked for. */
 export async function gameStats(env: string, level: string, from: number, to: number, opts: { heat?: boolean; bucket?: number; limit?: number; routes?: number } = {}) {
@@ -125,7 +140,8 @@ export async function gameStats(env: string, level: string, from: number, to: nu
     sessions: n, capped: n === limit, counts, bucket,
     median: median(seconds), avg: n ? seconds.reduce((x, y) => x + y, 0) / n : 0,
     secs, dist, airShare: total ? secs[1] / total : 0, footShare: total ? secs[0] / total : 0, total, devices, list, bounds: b,
-    foot: [...foot.entries()], air: [...air.entries()], look: [...look.entries()],
+    foot: flat(foot), air: flat(air), look: flat(look),
+    foot3: solid(foot), air3: solid(air), look3: solid(look),
   };
 }
 
@@ -137,3 +153,7 @@ export async function pickLevel(env: { id: string }, u: URL) {
 }
 
 export const fmtKm = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m)} m`);
+
+/* ---------- the 3D model of a level ---------- */
+export const MODEL_MAX = 24 * 1024 * 1024;
+export const modelKey = (env: string, level: string) => `game/${env}/model/${level}.glb`;

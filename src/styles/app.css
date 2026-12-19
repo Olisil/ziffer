@@ -1332,3 +1332,9 @@ textarea.z-input { resize: vertical; min-height: 58px; }
 .z-gmap-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
 .z-gmap-tools .z-btn { padding: 6px 12px; min-width: 36px; }
 .z-gmap-scale { position: absolute; left: 14px; bottom: 12px; height: 18px; border: 2px solid var(--_theme---text); border-top: 0; font-size: 11px; line-height: 12px; text-align: center; color: var(--_theme---text); text-shadow: 0 0 3px var(--_theme---surface); pointer-events: none; }
+
+/* Game map in 3D */
+.z-g3d-view { position: absolute; inset: 0; }
+.z-g3d-view canvas { display: block; width: 100%; height: 100%; cursor: grab; outline: none; }
+.z-g3d-view canvas:active { cursor: grabbing; }
+.z-g3d-stage .z-tplan-note { pointer-events: none; }
