@@ -1,6 +1,14 @@
 // Swedish UI text. Keys are the English text exactly as rendered (whitespace collapsed).
 // Dynamic text (numbers, names, dates) is handled by RULES below; anything not found stays in English.
 export const SV: Record<string, string> = {
+  // Game environments (Unreal)
+  'Game': 'Spel', 'Game environment': 'Spelmiljö', 'Level': 'Bana', 'On foot': 'Till fots', 'In the air': 'I luften', 'Swimming': 'Simmar', 'Distance': 'Sträcka',
+  'How players move': 'Hur spelarna rör sig', 'Share of the time · distance': 'Andel av tiden · sträcka', 'See where on the map': 'Se var på kartan',
+  'Latest sessions': 'Senaste sessionerna', 'Open one to see its route on the map': 'Öppna en för att se dess väg på kartan', 'No sessions in this period.': 'Inga sessioner under perioden.',
+ 'Fit': 'Anpassa', 'Map picture': 'Kartbild', 'Connect the game': 'Anslut spelet', 'No game sessions yet': 'Inga spelsessioner än',
+  'Keyboard and mouse': 'Tangentbord och mus', 'Controller': 'Handkontroll', 'Touch screen': 'Pekskärm', 'VR headset': 'VR-headset',
+  'Plays of five seconds or more': 'Spelomgångar på fem sekunder eller mer', 'Half of the sessions were longer than this': 'Hälften av sessionerna var längre än så',
+  'Share of the time players were jumping, falling or flying': 'Andel av tiden spelarna hoppade, föll eller flög', 'Covered by all players together in this period': 'Tillryggalagd av alla spelare tillsammans under perioden', 'Show all sessions': 'Visa alla sessioner', 'Save picture': 'Spara bilden', 'Remove the picture': 'Ta bort bilden',
   // Where a tour's visits are kept: Probe → environment settings → Tours, and a line in Studio
   'Statistics in Probe': 'Statistik i Probe', 'Open the statistics': 'Öppna statistiken', 'Open Probe': 'Öppna Probe',
   'Visits are kept in': 'Besöken sparas i', '. Change that in Probe, under the environment’s settings.': '. Det ändras i Probe, under miljöns inställningar.',

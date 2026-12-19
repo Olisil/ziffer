@@ -1,6 +1,7 @@
 // Agent access: read-only keys per project, and the questions an AI agent can ask over MCP.
 // Agents only ever read. Page snapshots are never exposed, and nothing here can change or delete data.
-import { db, id, type Environment, type Project } from './server';
+import { asEnv, db, id, type Environment, type Project } from './server';
+import { CELL, fmtKm, gameLevels, gameStats, gameTotals, LEVEL_RE } from './games';
 import { billingLock } from './page';
 import { planState } from './plans';
 import { dashboard, heatmapData, sessionList, sessionSummary, type SessionFilters } from './stats';
@@ -97,13 +98,15 @@ function periodOf(a: any) {
 }
 const periodOut = (p: ReturnType<typeof periodOf>) => ({ from: iso(p.from), to: iso(p.to), days: p.days, compared_with: { from: iso(p.prevFrom), to: iso(p.from) } });
 
-async function envOf(c: Caller, a: any, kind?: 'web' | 'tour') {
-  const envs = (await db().prepare('SELECT * FROM environments WHERE project_id = ? ORDER BY created').bind(c.project.id).all<Environment>()).results;
+const kindName = (k: string) => (k === 'tour' ? 'virtual tour' : k === 'game' ? 'game' : 'website');
+const toolFor = (k: string) => (k === 'tour' ? 'Use get_tour_stats for it.' : k === 'game' ? 'Use get_game_stats for it.' : 'Use the website tools for it.');
+async function envOf(c: Caller, a: any, kind?: 'web' | 'tour' | 'game') {
+  const envs = (await db().prepare('SELECT * FROM environments WHERE project_id = ? ORDER BY created').bind(c.project.id).all<Environment>()).results.map(asEnv);
   const want = typeof a?.environment === 'string' ? a.environment.trim().toLowerCase() : '';
   const pool = kind ? envs.filter((e) => e.kind === kind) : envs;
   const env = want ? envs.find((e) => e.id === want || e.name.toLowerCase() === want || (e.domain || '').toLowerCase() === want) : pool.length === 1 ? pool[0] : null;
-  if (!env) throw new Error(`${want ? `No environment matches "${a.environment}".` : 'Say which environment.'} This project has: ${envs.map((e) => `${e.name} (id ${e.id}, ${e.kind === 'tour' ? 'virtual tour' : 'website'})`).join('; ') || 'none'}.`);
-  if (kind && env.kind !== kind) throw new Error(`${env.name} is a ${env.kind === 'tour' ? 'virtual tour' : 'website'} environment. ${kind === 'tour' ? 'Use the website tools for it.' : 'Use get_tour_stats for it.'}`);
+  if (!env) throw new Error(`${want ? `No environment matches "${a.environment}".` : 'Say which environment.'} This project has: ${envs.map((e) => `${e.name} (id ${e.id}, ${kindName(e.kind)})`).join('; ') || 'none'}.`);
+  if (kind && env.kind !== kind) throw new Error(`${env.name} is a ${kindName(env.kind)} environment. ${toolFor(env.kind)}`);
   return env;
 }
 const all = async <T>(sql: string, ...b: unknown[]) => (await db().prepare(sql).bind(...b).all<T>()).results;
@@ -123,12 +126,14 @@ export const TOOLS: Tool[] = [
     description: 'The project this key belongs to and the places it measures: websites and virtual tours. Start here to get environment ids.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run(c) {
-      const envs = await all<Environment>('SELECT * FROM environments WHERE project_id = ? ORDER BY created', c.project.id);
+      const envs = (await all<Environment>('SELECT * FROM environments WHERE project_id = ? ORDER BY created', c.project.id)).map(asEnv);
       return {
         project: c.project.name,
         environments: await Promise.all(envs.map(async (e) => ({
-          id: e.id, name: e.name, kind: e.kind === 'tour' ? 'virtual tour' : 'website', domain: e.domain,
-          ...(e.kind === 'tour'
+          id: e.id, name: e.name, kind: kindName(e.kind), domain: e.domain,
+          ...(e.kind === 'game'
+            ? { levels: (await gameLevels(e.id)).slice(0, 30).map((l) => ({ id: l.level, sessions: l.sessions })) }
+            : e.kind === 'tour'
             ? { tours: (await tourList(e.id)).slice(0, 30).map((t) => ({ id: t.tour, visits: t.visits })) }
             : { receiving_data: !!(await db().prepare('SELECT 1 FROM sessions WHERE env_id = ? LIMIT 1').bind(e.id).first()) }),
         }))),
@@ -293,6 +298,37 @@ export const TOOLS: Tool[] = [
         rooms: Object.entries(s.rooms).map(([rid, v]) => ({ room: room(rid), share_of_visitors_percent: pct(v.visits, s.visits), average_seconds: r1(v.visits ? v.secs / v.visits : 0) })).sort((x, y) => y.share_of_visitors_percent - x.share_of_visitors_percent),
         latest_visits: s.list.slice(0, 15).map((v) => ({ started: iso(v.started), seconds: r1(v.dur), device: v.device === 'touch' ? 'mobile or tablet' : 'desktop', country: v.country, route: v.order.map(room) })),
         other_tours: tours.filter((t) => t.tour !== tour).slice(0, 20).map((t) => ({ id: t.tour, visits: t.visits })),
+      };
+    },
+  },
+  {
+    name: 'get_game_stats', title: 'Game statistics',
+    description: 'How a level of a game (Unreal) is played: sessions with the change from the period before, time played, the share of time on foot and in the air, distance covered, the places where players spend most time on foot and in the air, the places they look at most, and the latest sessions.',
+    inputSchema: { type: 'object', properties: { ...ENV_PROP, level: { type: 'string', description: 'Level name from list_environments. Defaults to the level played most recently.' }, ...PERIOD_PROPS }, additionalProperties: false },
+    async run(c, a) {
+      const env = await envOf(c, a, 'game'), p = periodOf(a);
+      const levels = await gameLevels(env.id);
+      if (!levels.length) throw new Error(`${env.name} has no game sessions yet.`);
+      const level = typeof a?.level === 'string' && a.level ? a.level : levels[0].level;
+      if (!LEVEL_RE.test(level) || !levels.some((l) => l.level === level)) throw new Error(`No level "${level}" here. Levels: ${levels.map((l) => l.level).join(', ')}.`);
+      const bucket = p.days <= 1 ? 3600e3 : DAY;
+      const [s, prev] = await Promise.all([gameStats(env.id, level, p.from, p.to, { bucket, heat: true, routes: 0 }), gameTotals(env.id, level, p.prevFrom, p.from)]);
+      const top = (cells: [string, number][], unit: string) => [...cells].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([k, v]) => {
+        const [ix, iy] = k.split(',').map(Number);
+        return { x_m: (ix + 0.5) * CELL, y_m: (iy + 0.5) * CELL, [unit]: r1(v) };
+      });
+      return {
+        environment: env.name, level, period: periodOut(p),
+        sessions: { value: s.sessions, previous: prev.sessions, change_percent: change(s.sessions, prev.sessions), counted: 'sessions of five seconds or more' },
+        median_seconds: r1(s.median), average_seconds: r1(s.avg),
+        time_on_foot_percent: r1(s.footShare * 100), time_in_the_air_percent: r1(s.airShare * 100),
+        distance: { on_foot: fmtKm(s.dist[0]), in_the_air: fmtKm(s.dist[1]) },
+        sessions_over_time: { bucket: p.days <= 1 ? 'hour' : 'day', start: iso(p.from), sessions: s.counts },
+        played_area_m: s.bounds ? { min_x: r1(s.bounds[0]), min_y: r1(s.bounds[1]), max_x: r1(s.bounds[2]), max_y: r1(s.bounds[3]) } : null,
+        most_time_on_foot: top(s.foot, 'seconds'), most_time_in_the_air: top(s.air, 'seconds'), most_looked_at: top(s.look, 'looks'),
+        latest_sessions: s.list.slice(0, 15).map((v) => ({ started: iso(v.started), seconds: r1(v.dur), device: v.device, country: v.country, in_the_air_percent: r1(v.air * 100), distance: fmtKm(v.dist) })),
+        other_levels: levels.filter((l) => l.level !== level).slice(0, 20).map((l) => ({ id: l.level, sessions: l.sessions })),
+        notes: `Places are the centres of ${CELL} m squares, in metres in the level's own coordinates (Unreal X and Y divided by 100).`,
       };
     },
   },

@@ -13,7 +13,7 @@ import { SID_RE, pickTour, roomNames, tourStats } from '../../../lib/tours';
 const ctx = await loadEnvPage(Astro);
 if (ctx instanceof Response) return ctx;
 const { env, project, projects, environments, devUser, canEdit } = ctx;
-if (env.kind !== 'tour') return Astro.redirect(url(`e/${env.id}/sessions`));
+if (env.kind !== 'tour') return Astro.redirect(url(env.kind === 'game' ? `e/${env.id}` : `e/${env.id}/sessions`));
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const sid = String(form.get('sid') || '');

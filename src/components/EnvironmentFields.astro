@@ -14,10 +14,14 @@ const kind = v.kind || 'web';
       <input type="radio" name="kind" value="tour" checked={kind === 'tour'} />
       <span><b>Virtual tour</b><span class="muted">A Viztus tour — rooms, walking paths, floor-plan heatmaps.</span></span>
     </label>
+    <label class="z-radio-card">
+      <input type="radio" name="kind" value="game" checked={kind === 'game'} />
+      <span><b>Game</b><span class="muted">An Unreal game or 3D experience — where players go on foot and in the air, and what they look at.</span></span>
+    </label>
   </div>
 </fieldset>
 <label class="z-field">Name
-  <input class="z-input" name="name" required maxlength="80" placeholder="example.se, or Company homepage" value={v.name || ''} />
+  <input class="z-input" name="name" required maxlength="80" placeholder="example.se, Company homepage, or the game's name" value={v.name || ''} />
 </label>
 <label class="z-field">Domain <small>For Web: the site's address. www and subdomains are included.</small>
   <input class="z-input" name="domain" maxlength="200" placeholder="example.com" value={v.domain || ''} />

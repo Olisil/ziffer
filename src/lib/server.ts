@@ -27,8 +27,11 @@ export type Project = {
   access?: 'pro' | 'basic'; role?: 'owner' | 'member';
   plan?: string | null; plan_since?: number | null; plan_comp?: number | null;
 };
-export type Environment = { id: string; project_id: string; kind: 'web' | 'tour'; name: string; domain: string | null; site_key: string; created: number; verified_at?: number | null; tours_base?: string | null };
+export type Environment = { id: string; project_id: string; kind: 'web' | 'tour' | 'game'; game?: number; game_map?: string | null; name: string; domain: string | null; site_key: string; created: number; verified_at?: number | null; tours_base?: string | null };
 export const MAX_ENVIRONMENTS = 4;
+/** A game environment is stored as a tour-kind row with game = 1 (see migration 0020); the app knows it as kind 'game'. */
+export const asEnv = <T extends { kind: string; game?: number | null }>(e: T): T => (e && e.game ? { ...e, kind: 'game' } : e);
+export const KIND_LABEL: Record<string, string> = { web: 'Web', tour: 'Virtual tour', game: 'Game' };
 
 /** The signed-in Clerk user id. (In local development: ZIFFER_DEV_USER, or the zdev cookie to act as someone else.) */
 export function ownerId(ctx: APIContext | AstroGlobal): string | null {
@@ -49,7 +52,7 @@ export async function listProjects(userId: string) {
 
 export async function listEnvironments(projectId: string) {
   const { results } = await db().prepare('SELECT * FROM environments WHERE project_id = ? ORDER BY created').bind(projectId).all<Environment>();
-  return results;
+  return results.map(asEnv);
 }
 
 /**
@@ -65,8 +68,9 @@ export async function getScopedEnvironment(userId: string, envId: string, asOwne
     .bind(userId, envId)
     .first<Environment & { project_name: string; access: 'pro' | 'basic' | null; role: 'owner' | 'member' | null }>();
   if (!row) return null;
-  if (!row.access) return asOwner ? { ...row, access: 'pro' as const, role: 'owner' as const, viaAdmin: true } : null;
-  return { ...row, viaAdmin: false };
+  const e = asEnv(row);
+  if (!e.access) return asOwner ? { ...e, access: 'pro' as const, role: 'owner' as const, viaAdmin: true } : null;
+  return { ...e, viaAdmin: false };
 }
 
 export async function firstEnvironment(userId: string) {

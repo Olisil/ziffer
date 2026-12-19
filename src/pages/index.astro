@@ -34,7 +34,7 @@ if (!envs.length) return Astro.redirect(url(`p/${projects[0].id}/environments/ne
 const r = rangeOf(Astro.url);
 const stats = await overview(envs.filter((e) => e.kind === 'web').map((e) => e.id), r.from, r.to, r.prevFrom, r.days);
 const q = `?range=${r.key}`;
-const tourStats = await tourOverview(envs.filter((e) => e.kind === 'tour').map((e) => e.id), r.from, r.to, r.prevFrom, r.days <= 1 ? 3600e3 : 864e5).catch(() => new Map());
+const tourStats = await tourOverview(envs.filter((e) => e.kind !== 'web').map((e) => e.id), r.from, r.to, r.prevFrom, r.days <= 1 ? 3600e3 : 864e5).catch(() => new Map());
 const webIds = envs.filter((e) => e.kind === 'web').map((e) => e.id);
 const audits = await auditSummary(webIds).catch(() => new Map());
 const vcount = new Map(webIds.length ? (await db().prepare(`SELECT env_id, COUNT(*) AS n FROM site_versions WHERE merged_into IS NULL AND env_id IN (${webIds.map(() => '?').join(',')}) GROUP BY env_id`).bind(...webIds).all<{ env_id: string; n: number }>()).results.map((x) => [x.env_id, x.n]) : []);
@@ -84,17 +84,17 @@ const initial = (s: string) => s.trim().charAt(0).toUpperCase() || '?';
                   {e.kind === 'web' ? <SiteIcon env={e} name={e.name} size={40} class="z-ov-mono web" /> : <span class={`z-ov-mono ${e.kind}`}>{initial(e.name)}</span>}
                   <span class="z-ov-name">
                     <b>{e.name}</b>
-                    <span class="muted">{e.domain || (e.kind === 'tour' ? 'Virtual tour' : 'No domain')}</span>
+                    <span class="muted">{e.kind === 'game' ? 'Game' : e.domain || (e.kind === 'tour' ? 'Virtual tour' : 'No domain')}</span>
                   </span>
                   {s && s.live > 0
                     ? <span class="z-live" title="Visitors active in the last 5 minutes"><i class="z-live-dot"></i>{s.live} now</span>
-                    : <span class="z-chip">{e.kind === 'web' ? 'Web' : 'Tour'}</span>}
+                    : <span class="z-chip">{e.kind === 'web' ? 'Web' : e.kind === 'game' ? 'Game' : 'Tour'}</span>}
                 </header>
-                {e.kind === 'tour' ? ((t) => !t || (t.visits === 0 && t.prev === 0) ? (
+                {e.kind !== 'web' ? ((t) => !t || (t.visits === 0 && t.prev === 0) ? (
                   <div class="z-ov-empty">
-                    <b>No tour visits yet</b>
-                    <span class="muted">Connect the tour viewer in Settings, or bring in earlier visits from Viztus statistics.</span>
-                    <a class="z-btn z-btn-secondary z-ov-raise" href={url(`e/${e.id}/settings`)}>Connect the tour viewer</a>
+                    <b>{e.kind === 'game' ? 'No game sessions yet' : 'No tour visits yet'}</b>
+                    <span class="muted">{e.kind === 'game' ? 'Add the Probe package to the Unreal project and play the level once.' : 'Connect the tour viewer in Settings, or bring in earlier visits from Viztus statistics.'}</span>
+                    <a class="z-btn z-btn-secondary z-ov-raise" href={url(`e/${e.id}/settings`)}>{e.kind === 'game' ? 'Connect the game' : 'Connect the tour viewer'}</a>
                   </div>
                 ) : (
                   <>
@@ -156,6 +156,7 @@ const initial = (s: string) => s.trim().charAt(0).toUpperCase() || '?';
                   {e.kind === 'web' && <a href={url(`e/${e.id}/heatmaps${q}`)}>Heatmaps</a>}
                   {e.kind === 'tour' && <a href={url(`e/${e.id}/visits${q}`)}>Visits</a>}
                   {e.kind === 'tour' && <a href={url(`e/${e.id}/plan${q}`)}>Floor plan</a>}
+                  {e.kind === 'game' && <a href={url(`e/${e.id}/map${q}`)}>Map</a>}
                   <a href={url(`e/${e.id}/settings`)}>Settings</a>
                 </footer>
               </article>

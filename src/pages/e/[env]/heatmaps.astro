@@ -12,7 +12,7 @@ import SnapshotView from '../../../components/SnapshotView.astro';
 const ctx = await loadEnvPage(Astro);
 if (ctx instanceof Response) return ctx;
 const { env, project, projects, environments, devUser, canEdit } = ctx;
-if (env.kind !== 'web') return Astro.redirect(url(`e/${env.id}`));
+if (env.kind !== 'web') return Astro.redirect(url(env.kind === 'game' ? `e/${env.id}/map` : `e/${env.id}`));
 const r = rangeOf(Astro.url);
 const pages = await heatmapPages(env.id, r.from, r.to);
 const sp = Astro.url.searchParams;

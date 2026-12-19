@@ -131,7 +131,7 @@ const fromEnv = envs.find((e) => e.id === Astro.url.searchParams.get('from')) ??
         <form method="post" class="z-inline-rename"><input type="hidden" name="action" value="rename" /><input class="z-input" name="name" value={p.name} maxlength="80" aria-label="Project name" /><button class="z-btn z-btn-secondary" type="submit">Rename</button></form>
       ) : <p style="margin:0"><b>{p.name}</b></p>}
       <ul class="z-set-projects">
-        {envs.map((e) => <li><SiteIcon env={e} name={e.name} size={22} /><span><b>{e.name}</b><span class="muted">{e.kind === 'web' ? (e.domain || 'Web') : 'Virtual tour'}</span></span><a class="z-link" style="margin-left:auto" href={url(`e/${e.id}/settings`)}>Site settings</a></li>)}
+        {envs.map((e) => <li><SiteIcon env={e} name={e.name} size={22} /><span><b>{e.name}</b><span class="muted">{e.kind === 'web' ? (e.domain || 'Web') : e.kind === 'game' ? 'Game' : 'Virtual tour'}</span></span><a class="z-link" style="margin-left:auto" href={url(`e/${e.id}/settings`)}>Site settings</a></li>)}
       </ul>
       {a.access === 'pro' && envs.length < st.limits.environments && <div><a class="z-btn z-btn-secondary" href={url(`p/${p.id}/environments/new`)}>+ Add environment</a></div>}
     </section>

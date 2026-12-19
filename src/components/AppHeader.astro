@@ -27,7 +27,9 @@ const q = sp.get('range') || sp.get('from') ? `?${rangeQuery(rangeOf(Astro.url))
 const tabs = env
   ? (env.kind === 'web'
       ? [['dashboard', 'Dashboard', ''], ['sessions', 'Sessions', '/sessions'], ['heatmaps', 'Heatmaps', '/heatmaps'], ['audits', 'Audits', '/audits'], ['settings', 'Settings', '/settings']]
-      : [['dashboard', 'Dashboard', ''], ['sessions', 'Visits', '/visits'], ['heatmaps', 'Floor plan', '/plan'], ['settings', 'Settings', '/settings']])
+      : env.kind === 'game'
+        ? [['dashboard', 'Dashboard', ''], ['heatmaps', 'Map', '/map'], ['settings', 'Settings', '/settings']]
+        : [['dashboard', 'Dashboard', ''], ['sessions', 'Visits', '/visits'], ['heatmaps', 'Floor plan', '/plan'], ['settings', 'Settings', '/settings']])
   : [];
 // On phones the Versions button sits with the other views.
 const mobileTabs = env?.kind === 'web' ? [...tabs.slice(0, 3), ['versions', 'Versions', '/versions'], ...tabs.slice(3)] : tabs;
@@ -38,7 +40,7 @@ const admin = isServiceOwner(viewer);
 const withIntus = await hasIntus(viewer).catch(() => false);
 const withChopper = !!(await serviceRole(viewer, 'chopper').catch(() => null));
 const news = await newsFor(viewer, projects).catch(() => null);
-const kindLabel = (k: string) => (k === 'web' ? 'Web' : 'Virtual tour');
+const kindLabel = (k: string) => (k === 'web' ? 'Web' : k === 'game' ? 'Game' : 'Virtual tour');
 const initial = (s?: string) => (s || '?').trim().charAt(0).toUpperCase();
 // Each project is pictured by its first website's favicon.
 const siteOf = new Map<string, { id: string; kind: string; domain: string | null }>();

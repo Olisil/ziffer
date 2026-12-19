@@ -11,6 +11,8 @@ import { bucket } from '../../../lib/snapshots';
 import { CLAIM_DAYS, conflictMessage, domainConflict, type Conflict } from '../../../lib/claims';
 import { fmt } from '../../../lib/page';
 import { cleanBase } from '../../../lib/tours';
+import { gameMapOf } from '../../../lib/games';
+import { KIND_LABEL } from '../../../lib/server';
 import { addTour, myTours, removeTour, toursIn } from '../../../lib/tour-env';
 
 const ctx = await loadEnvPage(Astro);
@@ -31,6 +33,33 @@ if (Astro.request.method === 'POST') {
   } else if (action === 'removeTour' && env.kind === 'tour') {
     await removeTour(env.id, String(form.get('tour') || ''));
     return Astro.redirect(`${url(`e/${env.id}/settings`)}?tourRemoved=1#tours`);
+  } else if (action === 'gameMap' && env.kind === 'game' && canEdit) {
+    // The picture of the level behind the map, and the part of the level it covers (metres).
+    const file = form.get('picture');
+    const b = ['minx', 'miny', 'maxx', 'maxy'].map((k) => Number(String(form.get(k) || '').replace(',', '.')));
+    const old = gameMapOf(env.game_map);
+    const types: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+    const hasFile = file instanceof File && file.size > 0;
+    if (!b.every(Number.isFinite) || b[2] <= b[0] || b[3] <= b[1]) error = 'Give the four edges of the picture in metres: the right edge must be larger than the left, and the bottom larger than the top.';
+    else if (!hasFile && !old) error = 'Choose a picture of the level.';
+    else if (hasFile && !types[(file as File).type]) error = 'The picture must be a JPEG, PNG or WebP file.';
+    else if (hasFile && (file as File).size > 8 * 1024 * 1024) error = 'The picture can be at most 8 MB.';
+    else if (hasFile && !bucket()) error = 'Pictures can’t be stored on this deployment.';
+    else {
+      let key = old?.key ?? '';
+      if (hasFile) {
+        key = `game/${env.id}/map-${Date.now().toString(36)}.${types[(file as File).type]}`;
+        await bucket()!.put(key, await (file as File).arrayBuffer(), { httpMetadata: { contentType: (file as File).type } });
+        if (old) await bucket()!.delete(old.key).catch(() => {});
+      }
+      await db().prepare('UPDATE environments SET game_map = ? WHERE id = ?').bind(JSON.stringify({ key, b }), env.id).run();
+      return Astro.redirect(`${url(`e/${env.id}/settings`)}?saved=1#map`);
+    }
+  } else if (action === 'gameMapRemove' && env.kind === 'game' && canEdit) {
+    const old = gameMapOf(env.game_map);
+    if (old) await bucket()?.delete(old.key).catch(() => {});
+    await db().prepare('UPDATE environments SET game_map = NULL WHERE id = ?').bind(env.id).run();
+    return Astro.redirect(`${url(`e/${env.id}/settings`)}?saved=1#map`);
   } else if (action === 'update') {
     const name = String(form.get('name') || '').trim().slice(0, 80);
     const domainRaw = String(form.get('domain') || '').trim();
@@ -53,6 +82,8 @@ if (Astro.request.method === 'POST') {
     else {
       const snaps = await db().prepare('SELECT r2_key FROM snapshots WHERE env_id = ?').bind(env.id).all<{ r2_key: string }>();
       if (snaps.results.length) await bucket()?.delete(snaps.results.map((r) => r.r2_key));
+      const oldMap = gameMapOf(env.game_map);
+      if (oldMap) await bucket()?.delete(oldMap.key).catch(() => {});
       await db().batch([
         db().prepare('DELETE FROM snapshots WHERE env_id = ?').bind(env.id),
         db().prepare('DELETE FROM clicks WHERE env_id = ?').bind(env.id),
@@ -72,6 +103,9 @@ const here = env.kind === 'tour' ? await toursIn(env.id) : [];
 const mine = env.kind === 'tour' && canEdit ? (await myTours(ctx.user)).filter((t) => t.stats_env !== env.id) : [];
 const tourLast = env.kind === 'tour' ? await db().prepare('SELECT MAX(updated) AS last, COUNT(*) AS n FROM tour_visits WHERE env_id = ?').bind(env.id).first<{ last: number | null; n: number }>() : null;
 const tourEndpoint = new URL(url(`api/tour/${env.site_key}`), appOrigin(Astro.request)).href;
+const gameEndpoint = new URL(url('api/game'), appOrigin(Astro.request)).href;
+const gameMap = env.kind === 'game' ? gameMapOf(env.game_map) : null;
+const gameLast = env.kind === 'game' ? await db().prepare('SELECT MAX(updated) AS last, COUNT(*) AS n FROM tour_visits WHERE env_id = ?').bind(env.id).first<{ last: number | null; n: number }>() : null;
 const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
 ---
 <App title={`${env.name} · Settings`}>
@@ -159,15 +193,55 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
       </section>
     )}
 
+    {env.kind === 'game' && (
+      <section class="z-card">
+        <div class="z-card-head"><span class="z-card-title">Connect the game</span><span class="z-card-hint">Unreal Engine 5</span></div>
+        {gameLast?.last
+          ? <p class="z-claim ok"><span class="z-st pass"></span>Receiving sessions. The latest arrived {fmt.date(gameLast.last)} {fmt.time(gameLast.last)}; {fmt.int(gameLast.n)} are stored.</p>
+          : <p class="z-claim"><span class="z-st warn"></span>No session has arrived yet. Play the level once after the steps below.</p>}
+        <ol class="muted" style="margin:0;padding-left:20px;font-size:13px;line-height:1.8">
+          <li>Copy the <b>ProbeAnalytics</b> folder into the project’s <code>Plugins</code> folder and start the editor again.</li>
+          <li>Drag <b>BP_ProbeTracker</b> from the plugin’s content into the level.</li>
+          <li>Paste this environment’s key into its <b>Probe Key</b> field:</li>
+        </ol>
+        <pre class="z-code" data-no-i18n><code>{env.site_key}</code></pre>
+        <p class="muted" style="margin:0;font-size:13px">The tracker follows the player it finds in the level: where they are twice a second, whether they are on foot or in the air, and the spot in the middle of their view. It sends that here every ten seconds, to <code data-no-i18n>{gameEndpoint}</code>.</p>
+      </section>
+    )}
+    {env.kind === 'game' && (
+      <section class="z-card" id="map">
+        <div class="z-card-head"><span class="z-card-title">Map picture</span><span class="z-card-hint">Shown behind the heat on the Map page</span></div>
+        {gameMap
+          ? <p class="z-claim ok"><span class="z-st pass"></span>A picture is in place. It covers X {gameMap.b[0]} to {gameMap.b[2]} m and Y {gameMap.b[1]} to {gameMap.b[3]} m.</p>
+          : <p class="muted" style="margin:0;font-size:13px">A picture of the level seen straight from above, with X to the right and Y downwards. Without one, the heat is drawn on a grid.</p>}
+        {canEdit && (
+          <form method="post" enctype="multipart/form-data" class="z-form">
+            <input type="hidden" name="action" value="gameMap" />
+            <label class="z-field">Picture <small>JPEG, PNG or WebP, at most 8 MB.{gameMap ? ' Leave empty to keep the current one and only change the edges.' : ''}</small>
+              <input class="z-input" type="file" name="picture" accept="image/jpeg,image/png,image/webp" />
+            </label>
+            <div class="z-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+              <label class="z-field">Left edge, X (m)<input class="z-input" name="minx" inputmode="decimal" required value={gameMap?.b[0] ?? ''} /></label>
+              <label class="z-field">Top edge, Y (m)<input class="z-input" name="miny" inputmode="decimal" required value={gameMap?.b[1] ?? ''} /></label>
+              <label class="z-field">Right edge, X (m)<input class="z-input" name="maxx" inputmode="decimal" required value={gameMap?.b[2] ?? ''} /></label>
+              <label class="z-field">Bottom edge, Y (m)<input class="z-input" name="maxy" inputmode="decimal" required value={gameMap?.b[3] ?? ''} /></label>
+            </div>
+            <div style="display:flex;gap:10px"><button class="z-btn z-btn-primary" type="submit">Save picture</button></div>
+          </form>
+        )}
+        {canEdit && gameMap && <form method="post" style="margin:0"><input type="hidden" name="action" value="gameMapRemove" /><button class="z-btn z-btn-secondary" type="submit">Remove the picture</button></form>}
+      </section>
+    )}
+
     {!canEdit && <p class="z-card z-readonly" style="margin:0">{readOnlyReason}</p>}
     {canEdit && <section class="z-card">
-      <div class="z-card-head"><span class="z-card-title">Environment</span><span class="z-card-hint">{env.kind === 'web' ? 'Web' : 'Virtual tour'}</span></div>
+      <div class="z-card-head"><span class="z-card-title">Environment</span><span class="z-card-hint">{KIND_LABEL[env.kind]}</span></div>
       <form method="post" class="z-form">
         <input type="hidden" name="action" value="update" />
         <label class="z-field">Name<input class="z-input" name="name" required maxlength="80" value={env.name} /></label>
-        <label class="z-field">Domain <small>{env.kind === 'web' ? 'Only this domain (with www and subdomains) can send data.' : 'Optional. With a domain, only the viewer on that site can send visits.'}</small>
+        {env.kind !== 'game' && <label class="z-field">Domain <small>{env.kind === 'web' ? 'Only this domain (with www and subdomains) can send data.' : 'Optional. With a domain, only the viewer on that site can send visits.'}</small>
           <input class="z-input" name="domain" maxlength="200" value={env.domain || ''} />
-        </label>
+        </label>}
         {env.kind === 'tour' && <label class="z-field">Tour files address <small>Where the tours’ tour.json files are published. Gives titles, room names and floor plans.</small>
           <input class="z-input" name="tours_base" type="url" maxlength="300" placeholder="https://…r2.dev" value={env.tours_base || ''} data-no-i18n />
         </label>}
@@ -177,7 +251,14 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
 
     <section class="z-card">
       <div class="z-card-head"><span class="z-card-title">Privacy</span></div>
-      {env.kind === 'tour' ? (
+      {env.kind === 'game' ? (
+      <ul class="muted" style="margin:0;padding-left:18px;font-size:13px;line-height:1.7">
+        <li>Nothing is stored on the player’s computer. Each session gets a random number that is gone when the game closes.</li>
+        <li>A session holds the time played, where the player was and what was in the middle of their view, how they moved, the kind of controls and the country. No IP address, account name or contact details.</li>
+        <li>Sessions can’t be linked to each other or to a person.</li>
+        <li>Statistics and map pictures are stored in data centres in the EU.</li>
+      </ul>
+      ) : env.kind === 'tour' ? (
       <ul class="muted" style="margin:0;padding-left:18px;font-size:13px;line-height:1.7">
         <li>No cookies and nothing stored in the visitor’s browser. Each visit gets a random number that is gone when the tab closes.</li>
         <li>A visit holds the time spent, the rooms entered, where the visitor walked and looked in the tour, the kind of device and the country. No IP address, name or contact details.</li>
@@ -198,7 +279,7 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
       <div class="z-card-head"><span class="z-card-title">Delete environment</span></div>
       <form method="post" class="z-form">
         <input type="hidden" name="action" value="delete" />
-        <p class="muted" style="margin:0;font-size:13px">Removes {env.name} and all of its {env.kind === 'tour' ? 'tour visits' : 'sessions, page views, clicks and page snapshots'}. This can’t be undone.</p>
+        <p class="muted" style="margin:0;font-size:13px">Removes {env.name} and all of its {env.kind === 'game' ? 'game sessions' : env.kind === 'tour' ? 'tour visits' : 'sessions, page views, clicks and page snapshots'}. This can’t be undone.</p>
         <label class="z-field"><span>Type <b data-no-i18n>{env.name}</b> to confirm</span><input class="z-input" name="confirm" autocomplete="off" /></label>
         <div><button class="z-btn z-btn-danger" type="submit">Delete environment</button></div>
       </form>

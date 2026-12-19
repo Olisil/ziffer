@@ -1,0 +1,82 @@
+---
+// Dashboard of a game environment: sessions, time played, how players move, and the latest sessions.
+import Kpi from './Kpi.astro';
+import Bars from './Bars.astro';
+import DeviceIcon from './DeviceIcon.astro';
+import GameEmpty from './GameEmpty.astro';
+import LevelPicker from './LevelPicker.astro';
+import { fmt } from '../lib/page';
+import { countryName, flag } from '../lib/look';
+import { url, rangeQuery, type Range } from '../lib/server';
+import { fmtKm, gameStats, gameTotals, pickLevel } from '../lib/games';
+interface Props { env: { id: string }; r: Range; canEdit: boolean }
+const { env, r, canEdit } = Astro.props;
+const pick = await pickLevel(env, Astro.url);
+const bucket = r.days <= 1 ? 3600e3 : 864e5;
+const [s, prev] = pick.id
+  ? await Promise.all([gameStats(env.id, pick.id, r.from, r.to, { bucket }), gameTotals(env.id, pick.id, r.prevFrom, r.from)])
+  : [null, null];
+const q = pick.id ? `?${rangeQuery(r)}&l=${encodeURIComponent(pick.id)}` : '';
+const MODES = [['On foot', 0], ['In the air', 1], ['Swimming', 2], ['Other', 3]] as const;
+const deviceName: Record<string, string> = { desktop: 'Keyboard and mouse', gamepad: 'Controller', touch: 'Touch screen', vr: 'VR headset' };
+---
+{!pick.id && <GameEmpty envId={env.id} canEdit={canEdit} />}
+{pick.id && s && prev && (
+  <>
+    <div class="z-filterbar">
+      <div><b class="z-tour-name" data-no-i18n>{pick.id}</b><span class="muted" style="margin-left:8px;font-size:13px">Level</span></div>
+      <span class="z-spacer"></span>
+      <LevelPicker levels={pick.levels} current={pick.id} />
+    </div>
+    <section class="z-grid z-kpis" aria-label="Key figures">
+      <Kpi label="Sessions" value={fmt.int(s.sessions)} delta={fmt.delta(s.sessions, prev.sessions)} hint="Plays of five seconds or more" />
+      <Kpi label="Median time" value={fmt.dur(s.median)} delta={{ text: `Average ${fmt.dur(s.avg)}`, down: false }} hint="Half of the sessions were longer than this" />
+      <Kpi label="In the air" value={fmt.pct(s.airShare * 100)} delta={{ text: `${fmt.pct(s.footShare * 100)} on foot`, down: false }} hint="Share of the time players were jumping, falling or flying" />
+      <Kpi label="Distance" value={fmtKm(s.dist[0] + s.dist[1] + s.dist[2] + s.dist[3])} delta={{ text: `${fmtKm(s.dist[0])} on foot · ${fmtKm(s.dist[1])} in the air`, down: false }} hint="Covered by all players together in this period" />
+    </section>
+
+    <section class="z-grid z-row-2-1">
+      <div class="z-card">
+        <div class="z-card-head"><span class="z-card-title">Sessions</span><span class="z-card-hint">{fmt.int(s.sessions)} in this period{s.capped ? ' (the newest 1,500 are counted)' : ''}</span></div>
+        <Bars counts={s.counts} from={r.from} bucket={bucket} label="Sessions" />
+      </div>
+      <div class="z-card">
+        <div class="z-card-head"><span class="z-card-title">How players move</span><span class="z-card-hint">Share of the time · distance</span></div>
+        <div class="z-list">
+          {MODES.filter(([, i]) => s.secs[i] > 0 || i < 2).map(([name, i]) => (
+            <div class="z-list-row">
+              <span class="grow">{name}</span><span class="num">{fmt.pct(s.total ? (s.secs[i] / s.total) * 100 : 0)}</span>
+              <span class="z-meter"><i style={`width:${s.total ? Math.round((s.secs[i] / s.total) * 100) : 0}%`}></i></span>
+              <span class="num muted" style="min-width:58px">{fmtKm(s.dist[i])}</span>
+            </div>
+          ))}
+        </div>
+        <a class="z-link" href={url(`e/${env.id}/map${q}`)}>See where on the map</a>
+      </div>
+    </section>
+
+    <section class="z-card">
+      <div class="z-card-head"><span class="z-card-title">Latest sessions</span><span class="z-card-hint">Open one to see its route on the map</span></div>
+      <div class="z-sc-list">
+        {s.list.length === 0 && <p class="z-empty-small">No sessions in this period.</p>}
+        {s.list.slice(0, 12).map((v) => (
+          <a class="z-sc z-tour-visit" href={url(`e/${env.id}/map${q}&s=${v.sid}`)} title="Show this session’s route on the map">
+            <span class="z-sc-who">
+              <span class="z-sc-dev"><DeviceIcon device="desktop" /></span>
+              <span class="z-sc-who-text">
+                <span class="z-sc-time">{fmt.date(v.started)} {fmt.time(v.started)}</span>
+                <span class="z-sc-tech">{deviceName[v.device || 'desktop'] || 'Keyboard and mouse'}</span>
+                {v.country && <span class="z-sc-geo" data-no-i18n>{flag(v.country)} {countryName(v.country)}</span>}
+              </span>
+            </span>
+            <span class="z-sc-main"><span class="z-sc-path muted">{fmtKm(v.dist)} covered</span></span>
+            <span class="z-sc-stats" style="grid-template-columns:repeat(2,72px)">
+              <span><b>{fmt.dur(v.dur)}</b><small>Time</small></span>
+              <span><b>{fmt.pct(v.air * 100)}</b><small>In the air</small></span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  </>
+)}
