@@ -21,7 +21,8 @@ export const SERVICE_INFO: Record<ServiceKey, { name: string; text: string; url:
 // Pages allowed to ask Probe about services from the browser (CORS), and to send writes with a sign-in token.
 const ORIGINS = [/^https:\/\/(www\.)?nassau\.se$/, /^http:\/\/localhost:\d+$/];
 export const allowedOrigin = (origin: string | null) => !!origin && ORIGINS.some((r) => r.test(origin)) && (!origin.startsWith('http://localhost') || !!import.meta.env.DEV || !!(env as any).ZIFFER_ALLOW_LOCALHOST);
-export const isServicesApi = (path: string, base: string) => path === `${base}/api/services` || path.startsWith(`${base}/api/services/`);
+// The services API and the companies API answer Nassau's other services (CORS and sign-in tokens).
+export const isServicesApi = (path: string, base: string) => [`${base}/api/services`, `${base}/api/orgs`].some((p) => path === p || path.startsWith(p + '/'));
 
 export function cors(req: Request, res: Response): Response {
   const origin = req.headers.get('Origin');

@@ -111,6 +111,7 @@ const lang = pickLang(Astro.request, Astro.cookies.get(LANG_COOKIE)?.value, (use
       <header class="z-settings-top">
         <nav class="z-settings-tabs" aria-label="Settings sections">
           {TABS.map(([k, label]) => <a href={url(`settings?tab=${k}`)} aria-current={tab === k ? 'page' : undefined}>{label}{k === 'notifications' && inbox.some((n) => !n.read_at) && <i class="z-dot"></i>}</a>)}
+          <a href={url('companies')}>Companies</a>
         </nav>
         <a class="z-settings-close" href={backTo} aria-label="Close settings">
           <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>

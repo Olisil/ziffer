@@ -69,6 +69,7 @@ if (projects.length) {
           ))}
           <div class="z-menu-sep"></div>
           <a href={url(`p/${project.id}/settings${env ? `?from=${env.id}` : ''}`)}><span class="z-menu-ico"><Icon name="settings" size={16} /></span>Project settings and people</a>
+          <a href={url('companies')}><span class="z-menu-ico"><Icon name="settings" size={16} /></span>Companies</a>
           <a href={url('new')}>+ New project</a>
         </div>
       </details>

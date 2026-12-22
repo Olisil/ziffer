@@ -1,0 +1,240 @@
+---
+// Companies: a shared space across Nassau's services. The list of the person's companies, a new company,
+// and one company's look, people (owner, Pro, Basic), connected Probe projects and Viztus tours.
+import App from '../layouts/App.astro';
+import AppHeader from '../components/AppHeader.astro';
+import { listProjects, ownerId, url } from '../lib/server';
+import { fmt, isDevUser } from '../lib/page';
+import { canCreateProjects, isServiceOwner, me } from '../lib/users';
+import { archiveOrg, connectProject, createOrg, getOrg, inviteToOrg, orgCan, orgDetail, orgRole, orgsOf, removeFromOrg, revokeOrgInvite, setOrgRole, setViztusCompany, updateOrg, viztusToursOf, ROLE_LABEL, type OrgRole } from '../lib/orgs';
+import { serviceRole, type ServiceKey } from '../lib/services';
+import { mailEnabled } from '../lib/mail';
+import { APP_HOME } from '../lib/server';
+
+const owner = ownerId(Astro);
+if (!owner) return Astro.redirect(url('sign-in'));
+const user = (await me(Astro))!;
+const oid = Astro.url.searchParams.get('org') || '';
+const here = (o = oid, msg = '') => Astro.redirect(url(`companies${o ? `?org=${o}` : ''}${msg ? `${o ? '&' : '?'}ok=${encodeURIComponent(msg)}` : ''}`));
+let flash = Astro.url.searchParams.get('ok') || '';
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = String(f.get('action') || '');
+  try {
+    if (action === 'create') {
+      if (!canCreateProjects(user)) throw new Error('Your plan can’t create companies.');
+      const n = await createOrg(user, f.get('name'), f.get('color'));
+      return here(n, 'Company created');
+    }
+    const role = await orgRole(user, oid);
+    if (!role) throw new Error('The company doesn’t exist.');
+    const svc = (['chopper'] as ServiceKey[]).filter((s) => f.get(`svc-${s}`) === 'on');
+    if (action === 'update') { if (!orgCan.edit(role)) throw new Error('Only the owner can change the company.'); await updateOrg(oid, { name: f.get('name'), color: f.get('color'), logo: String(f.get('logo') || '') }); return here(oid, 'Saved'); }
+    if (action === 'invite') { const r = await inviteToOrg(user, role, oid, String(f.get('email') || ''), f.get('role') === 'basic' ? 'basic' : 'pro', svc, APP_HOME); return here(oid, r.granted ? 'Added' : 'Invitation sent'); }
+    if (action === 'role') { await setOrgRole(user, role, oid, String(f.get('user')), String(f.get('role')) as OrgRole); return here(oid, f.get('role') === 'owner' ? 'Company handed over' : ''); }
+    if (action === 'remove') { await removeFromOrg(user, role, oid, String(f.get('user'))); return here(oid, 'Removed'); }
+    if (action === 'leave') { await removeFromOrg(user, role, oid, user.id); return here('', 'You left the company'); }
+    if (action === 'revoke') { await revokeOrgInvite(role, oid, String(f.get('invite'))); return here(oid, 'Invitation withdrawn'); }
+    if (action === 'archive') { if (!orgCan.edit(role)) throw new Error('Only the owner can remove the company.'); await archiveOrg(oid, true); return here(oid, 'Company removed. You can bring it back here.'); }
+    if (action === 'restore') { if (!orgCan.edit(role)) throw new Error('Only the owner can bring the company back.'); await archiveOrg(oid, false); return here(oid, 'Company brought back'); }
+    if (action === 'connect' || action === 'disconnect') { await connectProject(user, oid, String(f.get('project')), action === 'connect'); return here(oid, action === 'connect' ? 'Project connected' : 'Project disconnected'); }
+    if (action === 'viztus') { if (!isServiceOwner(user)) throw new Error('Only Nassau sets this.'); await setViztusCompany(oid, f.get('company')); return here(oid, 'Saved'); }
+  } catch (e) { error = (e as Error).message; }
+}
+
+const orgs = await orgsOf(user);
+const projects = await listProjects(owner);
+const role = oid ? await orgRole(user, oid) : null;
+const org = role ? await getOrg(oid) : null;
+const detail = org ? await orgDetail(oid) : null;
+const tours = org ? await viztusToursOf(org.viztus_company) : 0;
+const chopper = !!(await serviceRole(user, 'chopper').catch(() => null));
+const ownProjects = projects.filter((p: any) => p.role === 'owner' && (p as any).org_id !== oid);
+const initials = (s: string | null) => (s || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join('');
+const roleText: Record<OrgRole, string> = { owner: 'Owner', pro: 'Pro · edit', basic: 'Basic · view' };
+---
+<App title={org ? `${org.name} · Companies` : 'Companies'}>
+  <AppHeader projects={projects} devUser={isDevUser()} />
+  <main class="z-main z-orgs" style="max-width:880px">
+    <div class="z-title-row"><h1 class="z-h1">{org ? org.name : 'Companies'}</h1></div>
+    <p class="muted z-set-intro">A company is shared across Nassau’s services. Its people see the company’s kitchens in Chopper, its connected Probe projects and its tours in Viztus Studio. The owner and Pro members edit; Basic members view.</p>
+    {flash && <p class="z-card" style="margin:0">{flash}</p>}
+    {error && <p class="z-card" role="alert" style="margin:0;color:var(--z-coral)">{error}</p>}
+
+    {!org && (
+      <>
+        <section class="z-card">
+          {orgs.length ? (
+            <ul class="z-org-list">
+              {orgs.map((o) => (
+                <li>
+                  <span class="z-org-mark" style={o.color ? `background:${o.color}` : ''}>{o.logo ? <img src={o.logo} alt="" /> : initials(o.name)}</span>
+                  <span class="z-member-who"><b data-no-i18n>{o.name}</b><span class="muted">{roleText[o.role]} · {o.members} {o.members === 1 ? 'person' : 'people'}{o.archived ? ' · removed' : ''}</span></span>
+                  <a class="z-link" style="margin-left:auto" href={url(`companies?org=${o.id}`)}>Open</a>
+                </li>
+              ))}
+            </ul>
+          ) : <p class="muted" style="margin:0">You’re not in any company yet.</p>}
+        </section>
+        {canCreateProjects(user) && (
+          <>
+            <h2 class="z-set-h">New company</h2>
+            <form method="post" class="z-card z-invite-form">
+              <input type="hidden" name="action" value="create" />
+              <input class="z-input" name="name" required minlength="2" maxlength="80" placeholder="Company name" aria-label="Company name" />
+              <input type="color" name="color" value="#2F3C33" aria-label="Brand colour" class="z-color" />
+              <button class="z-btn z-btn-primary" type="submit">Create company</button>
+            </form>
+          </>
+        )}
+      </>
+    )}
+
+    {org && detail && role && (
+      <>
+        <p><a class="z-link" href={url('companies')}>← All companies</a></p>
+        {org.archived && (
+          <section class="z-card" role="status">
+            <p style="margin:0 0 10px">The company is removed. Its people don’t see it, but its kitchens and connections are kept.</p>
+            <form method="post"><input type="hidden" name="action" value="restore" /><button class="z-btn z-btn-primary" type="submit">Bring the company back</button></form>
+          </section>
+        )}
+
+        <h2 class="z-set-h">Company</h2>
+        <section class="z-card">
+          {orgCan.edit(role) ? (
+            <form method="post" class="z-org-form">
+              <input type="hidden" name="action" value="update" />
+              <label>Name<input class="z-input" name="name" value={org.name} required minlength="2" maxlength="80" /></label>
+              <label>Colour<input type="color" name="color" value={org.color || '#2F3C33'} class="z-color" /></label>
+              <label class="wide">Logo address (https)<input class="z-input" name="logo" value={org.logo || ''} placeholder="https://…/logo.svg" /></label>
+              <button class="z-btn z-btn-secondary" type="submit">Save</button>
+            </form>
+          ) : <p class="muted" style="margin:0">You’re {roleText[role]} in {org.name}. The owner changes its name and look.</p>}
+        </section>
+
+        <h2 class="z-set-h">People</h2>
+        <section class="z-card z-set-project">
+          <ul class="z-members">
+            {detail.members.map((m) => (
+              <li>
+                {m.image_url ? <img class="z-avatar" src={m.image_url} alt="" /> : <span class="z-avatar z-avatar-txt">{initials(m.name || m.email)}</span>}
+                <span class="z-member-who"><b>{m.name || m.email || 'Unknown'}{m.user_id === user.id && ' (you)'}</b><span class="muted">{m.email}</span></span>
+                <span class="z-member-tags">
+                  {role === 'owner' && m.role !== 'owner' ? (
+                    <form method="post" class="z-access-form">
+                      <input type="hidden" name="action" value="role" /><input type="hidden" name="user" value={m.user_id} />
+                      <select class="z-select" name="role" onchange="this.form.submit()" aria-label={`Role for ${m.email}`}>
+                        <option value="pro" selected={m.role === 'pro'}>Pro (edit)</option>
+                        <option value="basic" selected={m.role === 'basic'}>Basic (view)</option>
+                      </select>
+                    </form>
+                  ) : <span class={`z-chip ${m.role === 'basic' ? 'basic' : 'pro'}`}>{ROLE_LABEL[m.role]}</span>}
+                </span>
+                <span class="z-member-actions">
+                  {role === 'owner' && m.role !== 'owner' && (
+                    <details class="z-confirm"><summary class="z-link">Make owner</summary>
+                      <form method="post"><input type="hidden" name="action" value="role" /><input type="hidden" name="user" value={m.user_id} /><input type="hidden" name="role" value="owner" />
+                        <p class="muted">{m.name || m.email} becomes the owner of {org.name}. You stay as a Pro member.</p>
+                        <button class="z-btn z-btn-secondary" type="submit">Hand over</button></form>
+                    </details>
+                  )}
+                  {m.user_id !== user.id && m.role !== 'owner' && (role === 'owner' || (role === 'pro' && m.role === 'basic')) && (
+                    <form method="post"><input type="hidden" name="action" value="remove" /><input type="hidden" name="user" value={m.user_id} /><button class="z-link danger" type="submit">Remove</button></form>
+                  )}
+                </span>
+              </li>
+            ))}
+            {detail.invites.map((i) => (
+              <li class="pending">
+                <span class="z-avatar z-avatar-txt">✉</span>
+                <span class="z-member-who"><b>{i.email}</b><span class="muted">Invited {fmt.date(i.created)}{i.services?.includes('chopper') ? ' · with Chopper' : ''}</span></span>
+                <span class="z-member-tags"><span class={`z-chip ${i.role}`}>{i.role === 'pro' ? 'Pro' : 'Basic'}</span><span class="muted z-seat">pending</span></span>
+                <span class="z-member-actions">{orgCan.invite(role) && <form method="post"><input type="hidden" name="action" value="revoke" /><input type="hidden" name="invite" value={i.id} /><button class="z-link" type="submit">Withdraw</button></form>}</span>
+              </li>
+            ))}
+          </ul>
+          {orgCan.invite(role) && !org.archived && (
+            <form method="post" class="z-invite-form">
+              <input type="hidden" name="action" value="invite" />
+              <input class="z-input" type="email" name="email" required placeholder="name@company.com" aria-label="Email to invite" />
+              <select class="z-select" name="role" aria-label="Role">
+                <option value="pro">Pro — can edit</option>
+                <option value="basic">Basic — view only</option>
+              </select>
+              {chopper && <label class="z-check"><input type="checkbox" name="svc-chopper" checked /> Also give access to Chopper</label>}
+              <button class="z-btn z-btn-primary" type="submit">Invite</button>
+            </form>
+          )}
+          {!mailEnabled() && orgCan.invite(role) && <p class="muted z-small">Email isn’t connected yet. People added here get access the first time they sign in with the address.</p>}
+          <p class="muted z-small" style="margin:0">The owner changes roles and can remove anyone. Pro members invite people and remove Basic members. Basic members view the company’s things.</p>
+        </section>
+
+        <h2 class="z-set-h">Probe projects</h2>
+        <section class="z-card">
+          <p class="muted z-small" style="margin-top:0">The company’s people get access to its connected projects: the owner and Pro members as Pro, Basic members as Basic. Pro seats on a paid plan are charged to the project.</p>
+          {detail.projects.length ? (
+            <ul class="z-org-list">
+              {detail.projects.map((p) => (
+                <li><span class="z-member-who"><b data-no-i18n>{p.name}</b></span>
+                  {orgCan.invite(role) && <form method="post" style="margin-left:auto"><input type="hidden" name="action" value="disconnect" /><input type="hidden" name="project" value={p.id} /><button class="z-link" type="submit">Disconnect</button></form>}
+                </li>
+              ))}
+            </ul>
+          ) : <p class="muted" style="margin:0 0 10px">No projects connected.</p>}
+          {orgCan.invite(role) && ownProjects.length > 0 && (
+            <form method="post" class="z-invite-form">
+              <input type="hidden" name="action" value="connect" />
+              <select class="z-select" name="project" aria-label="Project">{ownProjects.map((p) => <option value={p.id} data-no-i18n>{p.name}</option>)}</select>
+              <button class="z-btn z-btn-secondary" type="submit">Connect project</button>
+            </form>
+          )}
+        </section>
+
+        <h2 class="z-set-h">Viztus Studio</h2>
+        <section class="z-card">
+          {org.viztus_company
+            ? <p style="margin:0">Tours made under <b data-no-i18n>{org.viztus_company}</b> in Viztus Studio are shared with the company’s owner and Pro members who use Viztus Studio{tours ? <> ({tours} {tours === 1 ? 'tour' : 'tours'})</> : ''}.</p>
+            : <p class="muted" style="margin:0">Not connected to Viztus Studio. Nassau connects a company to the company name its tours are made under.</p>}
+          {isServiceOwner(user) && (
+            <form method="post" class="z-invite-form" style="margin-top:12px">
+              <input type="hidden" name="action" value="viztus" />
+              <input class="z-input" name="company" value={org.viztus_company || ''} placeholder="Company name in Viztus Studio" aria-label="Company name in Viztus Studio" />
+              <button class="z-btn z-btn-secondary" type="submit">Save</button>
+            </form>
+          )}
+        </section>
+
+        <h2 class="z-set-h">Leave or remove</h2>
+        <section class="z-card">
+          <div class="z-set-project-foot" style="border-top:0;padding-top:0">
+            {role !== 'owner' && <form method="post"><input type="hidden" name="action" value="leave" /><button class="z-btn z-btn-secondary" type="submit">Leave company</button></form>}
+            {role === 'owner' && <span class="muted z-small">To leave, make someone else owner first.</span>}
+            <span class="z-spacer"></span>
+            {role === 'owner' && !org.archived && (
+              <details class="z-confirm"><summary class="z-link danger">Remove company</summary>
+                <form method="post"><input type="hidden" name="action" value="archive" />
+                  <p class="muted">{org.name} disappears for its people, and connected projects lose the access the company gave. Its kitchens are kept, and you can bring the company back.</p>
+                  <button class="z-btn z-btn-danger" type="submit">Remove {org.name}</button></form>
+              </details>
+            )}
+          </div>
+        </section>
+      </>
+    )}
+  </main>
+</App>
+<style>
+  .z-org-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .z-org-list li { display: flex; align-items: center; gap: 12px; }
+  .z-org-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--z-ink, #222); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 13px; overflow: hidden; flex: none; }
+  .z-org-mark img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+  .z-org-form { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+  .z-org-form label { display: grid; gap: 6px; font-size: 12.5px; }
+  .z-org-form .wide { grid-column: 1 / -1; }
+  .z-org-form button { justify-self: start; }
+  .z-color { width: 44px; height: 36px; padding: 0; border: 1px solid var(--z-line, #ddd); border-radius: 8px; background: none; }
+  .z-check { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+</style>

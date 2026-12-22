@@ -1,6 +1,24 @@
 // Swedish UI text. Keys are the English text exactly as rendered (whitespace collapsed).
 // Dynamic text (numbers, names, dates) is handled by RULES below; anything not found stays in English.
 export const SV: Record<string, string> = {
+  // Companies (shared across Probe, Chopper and Viztus Studio)
+  'Companies': 'Företag', 'Company': 'Företag', 'New company': 'Nytt företag', 'Company name': 'Företagets namn', 'Create company': 'Skapa företag', 'Brand colour': 'Profilfärg',
+  'A company is shared across Nassau’s services. Its people see the company’s kitchens in Chopper, its connected Probe projects and its tours in Viztus Studio. The owner and Pro members edit; Basic members view.': 'Ett företag delas mellan Nassaus tjänster. Dess personer ser företagets kök i Chopper, dess kopplade Probe-projekt och dess visningar i Viztus Studio. Ägaren och Pro-medlemmar ändrar; Basic-medlemmar tittar.',
+  'You’re not in any company yet.': 'Du är inte med i något företag än.', 'Open': 'Öppna', '← All companies': '← Alla företag', 'Owner': 'Ägare', 'Pro · edit': 'Pro · redigera', 'Basic · view': 'Basic · visa',
+  'Colour': 'Färg', 'Logo address (https)': 'Adress till logotyp (https)', 'Save': 'Spara', 'Saved': 'Sparat', 'Company created': 'Företaget är skapat',
+  'Pro — can edit': 'Pro – kan redigera', 'Basic — view only': 'Basic – bara visa', 'Also give access to Chopper': 'Ge också tillgång till Chopper', 'Hand over': 'Lämna över',
+  'Email isn’t connected yet. People added here get access the first time they sign in with the address.': 'E-post är inte kopplad än. De som läggs till här får tillgång första gången de loggar in med adressen.',
+  'The owner changes roles and can remove anyone. Pro members invite people and remove Basic members. Basic members view the company’s things.': 'Ägaren ändrar roller och kan ta bort vem som helst. Pro-medlemmar bjuder in och tar bort Basic-medlemmar. Basic-medlemmar tittar på företagets saker.',
+  'Probe projects': 'Probe-projekt', 'The company’s people get access to its connected projects: the owner and Pro members as Pro, Basic members as Basic. Pro seats on a paid plan are charged to the project.': 'Företagets personer får tillgång till dess kopplade projekt: ägaren och Pro-medlemmar som Pro, Basic-medlemmar som Basic. Pro-platser på en betald plan debiteras projektet.',
+  'No projects connected.': 'Inga projekt kopplade.', 'Connect project': 'Koppla projekt', 'Disconnect': 'Koppla bort', 'Project connected': 'Projektet är kopplat', 'Project disconnected': 'Projektet är bortkopplat',
+  'Not connected to Viztus Studio. Nassau connects a company to the company name its tours are made under.': 'Inte kopplat till Viztus Studio. Nassau kopplar ett företag till det företagsnamn som visningarna görs under.',
+  'Company name in Viztus Studio': 'Företagsnamn i Viztus Studio', 'Leave or remove': 'Lämna eller ta bort', 'Leave company': 'Lämna företaget', 'To leave, make someone else owner first.': 'För att lämna gör du först någon annan till ägare.',
+  'Remove company': 'Ta bort företaget', 'Bring the company back': 'Ta tillbaka företaget', 'Company brought back': 'Företaget är tillbaka', 'Company removed. You can bring it back here.': 'Företaget är borttaget. Du kan ta tillbaka det här.',
+  'The company is removed. Its people don’t see it, but its kitchens and connections are kept.': 'Företaget är borttaget. Dess personer ser det inte, men köken och kopplingarna finns kvar.',
+  'You left the company': 'Du har lämnat företaget', 'Invitation withdrawn': 'Inbjudan är tillbakadragen', 'Added': 'Tillagd', 'Company handed over': 'Företaget är överlämnat', 'Invitation sent': 'Inbjudan är skickad',
+  'Give the company a name.': 'Ge företaget ett namn.', 'Only the owner can change the company.': 'Bara ägaren kan ändra företaget.', 'Only the owner changes roles.': 'Bara ägaren ändrar roller.',
+  'Only the owner and Pro members can invite people.': 'Bara ägaren och Pro-medlemmar kan bjuda in.', 'Hand the company over to someone else before you leave.': 'Lämna över företaget till någon annan innan du lämnar.',
+  'Only the project owner can connect a project to a company.': 'Bara projektägaren kan koppla ett projekt till ett företag.', 'Your plan can’t create companies.': 'Din plan kan inte skapa företag.',
   // Game environments (Unreal)
   'Game': 'Spel', 'Game environment': 'Spelmiljö', 'Level': 'Bana', 'On foot': 'Till fots', 'In the air': 'I luften', 'Swimming': 'Simmar', 'Distance': 'Sträcka',
   'How players move': 'Hur spelarna rör sig', 'Share of the time · distance': 'Andel av tiden · sträcka', 'See where on the map': 'Se var på kartan',

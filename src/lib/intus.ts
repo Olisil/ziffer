@@ -4,6 +4,7 @@
 //   TOURS          the public tour store (R2 bucket intus-tours) — <tour>/tour.json, tour.sog, collision.glb …
 //   INTUS_UPLOADS  uploaded videos and photos (R2 bucket intus-uploads-eu, EU jurisdiction) — <tour>/<upload id>/<file>
 // Processing runs on GPU workers outside Cloudflare; they talk to /api/intus-worker (see pages/api/intus-worker).
+import { viztusCompaniesOf } from './orgs';
 import { env } from 'cloudflare:workers';
 import { BASE, DIRECT_HOME, db, id as newId } from './server';
 import { isServiceOwner, type User } from './users';
@@ -228,10 +229,17 @@ export function slugify(s: string) {
 /** Tours this person can see: their own, their company's, or all of them for the service owner. */
 export async function listTours(u: User) {
   if (isServiceOwner(u)) return all<Tour & { owner_name: string | null }>('SELECT t.*, COALESCE(u.name, u.email) AS owner_name FROM intus_tours t LEFT JOIN users u ON u.id = t.owner_id ORDER BY t.updated DESC');
-  const company = (await accessRow(u.id))?.company;
+  const companies = await companiesOf(u);
   return all<Tour & { owner_name: string | null }>(
     `SELECT t.*, COALESCE(u.name, u.email) AS owner_name FROM intus_tours t LEFT JOIN users u ON u.id = t.owner_id
-      WHERE t.owner_id = ? OR (? IS NOT NULL AND t.company = ?) ORDER BY t.updated DESC`, u.id, company ?? null, company ?? null);
+      WHERE t.owner_id = ?${companies.length ? ` OR t.company IN (${companies.map(() => '?').join(', ')})` : ''} ORDER BY t.updated DESC`, u.id, ...companies);
+}
+
+/** The company names whose tours someone shares: the one set on their Viztus access, and those of their companies (as owner or Pro). */
+async function companiesOf(u: User): Promise<string[]> {
+  const own = (await accessRow(u.id))?.company;
+  const orgs = await viztusCompaniesOf(u).catch(() => [] as string[]);
+  return [...new Set([own, ...orgs].filter((c): c is string => !!c))];
 }
 
 export async function getTour(u: User, tourId: string) {
@@ -239,8 +247,7 @@ export async function getTour(u: User, tourId: string) {
   const t = await one<Tour>('SELECT * FROM intus_tours WHERE id = ?', tourId);
   if (!t) return null;
   if (isServiceOwner(u) || t.owner_id === u.id) return t;
-  const company = (await accessRow(u.id))?.company;
-  return company && t.company === company ? t : null;
+  return t.company && (await companiesOf(u)).includes(t.company) ? t : null;
 }
 
 async function freeId(base: string) {
