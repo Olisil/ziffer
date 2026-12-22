@@ -4,7 +4,7 @@
 import { env } from 'cloudflare:workers';
 import { db, id } from './server';
 import { isServiceOwner, type User } from './users';
-import { layout, sendMail } from './mail';
+import { esc, layout, sendMail } from './mail';
 
 export type ServiceKey = 'chopper';
 export type ServiceRole = 'admin' | 'member';
@@ -93,14 +93,27 @@ export async function inviteToService(admin: User, service: ServiceKey, emailIn:
     await DB.prepare('UPDATE service_invites SET revoked = 1 WHERE service = ? AND email = ? AND accepted_by IS NULL').bind(service, email).run();
     await DB.prepare('INSERT INTO service_invites (id, service, email, role, invited_by, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id(), service, email, role, admin.id, now).run();
   }
-  await sendMail(email, `${admin.name || admin.email} invited you to ${info.name}`, layout({
+  // Chopper is Swedish, so its invitation is too.
+  const by = admin.name || admin.email || 'Nassau';
+  const sv = service === 'chopper';
+  const sent = await sendMail(email, sv ? `${by} har bjudit in dig till ${info.name}` : `${by} invited you to ${info.name}`, layout(sv ? {
+    title: `Du är inbjuden till ${info.name}`,
+    lines: [`${esc(by)} har gett dig tillgång till ${info.name}, Nassaus köksplanerare: rita köket, välj skåp och fronter och se det i 3D.`,
+      existing ? `Du har redan ett Nassau-konto med den här adressen, så det är bara att öppna ${info.name}.`
+        : `Logga in med den här adressen (${esc(email)}), med Google eller med en kod som skickas hit.`,
+      'Du ser dina egna kök och kök i företag du är med i.'],
+    button: { text: `Öppna ${info.name}`, href: info.url() },
+    footer: 'Du får det här för att någon bjöd in dig.',
+  } : {
     title: `You're invited to ${info.name}`,
-    lines: [`${admin.name || admin.email} has given you access to ${info.name}, a Nassau service. ${info.text}.`,
-      `Sign in with this email address (${email}), with Google or with a code sent to the address.`],
+    lines: [`${esc(by)} has given you access to ${info.name}, a Nassau service. ${info.text}.`,
+      `Sign in with this email address (${esc(email)}), with Google or with a code sent to the address.`],
     button: { text: `Open ${info.name}`, href: info.url() },
     footer: 'You get this because someone invited you.',
-  })).catch(() => null);
-  return { granted: !!existing };
+  })).catch(() => ({ ok: false }));
+  const mail: 'sent' | 'failed' | 'off' = 'skipped' in sent ? 'off' : sent.ok ? 'sent' : 'failed';
+  if (mail === 'failed') console.error('probe: service invite mail failed', service);
+  return { granted: !!existing, mail };
 }
 
 export async function setServiceRole(service: ServiceKey, userId: string, role: ServiceRole) {
