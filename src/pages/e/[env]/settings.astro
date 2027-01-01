@@ -14,6 +14,7 @@ import { cleanBase } from '../../../lib/tours';
 import { gameMapOf } from '../../../lib/games';
 import { KIND_LABEL } from '../../../lib/server';
 import { addTour, myTours, removeTour, toursIn } from '../../../lib/tour-env';
+import { feedbackOf, pagesFrom, saveFeedbackSettings, type FeedbackSettings } from '../../../lib/feedback';
 
 const ctx = await loadEnvPage(Astro);
 if (ctx instanceof Response) return ctx;
@@ -60,6 +61,16 @@ if (Astro.request.method === 'POST') {
     if (old) await bucket()?.delete(old.key).catch(() => {});
     await db().prepare('UPDATE environments SET game_map = NULL WHERE id = ?').bind(env.id).run();
     return Astro.redirect(`${url(`e/${env.id}/settings`)}?saved=1#map`);
+  } else if (action === 'feedback' && env.kind === 'web' && canEdit) {
+    const pos = String(form.get('pos') || 'br'), color = String(form.get('color') || '');
+    const next: FeedbackSettings = {
+      btn: form.get('btn') === 'on', pos: pos === 'bl' || pos === 're' ? pos : 'br',
+      help: form.get('help') === 'on', pages: form.get('where') === 'some' ? pagesFrom(String(form.get('pages') || '')) : [],
+      q: String(form.get('q') || '').trim().slice(0, 80), look: form.get('look') === 'site' ? 'site' : 'neutral',
+      color: /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : '#3b5bfd',
+    };
+    await saveFeedbackSettings(env.id, next);
+    return Astro.redirect(`${url(`e/${env.id}/settings`)}?saved=1#feedback`);
   } else if (action === 'update') {
     const name = String(form.get('name') || '').trim().slice(0, 80);
     const domainRaw = String(form.get('domain') || '').trim();
@@ -90,6 +101,7 @@ if (Astro.request.method === 'POST') {
         db().prepare('DELETE FROM pageviews WHERE env_id = ?').bind(env.id),
         db().prepare('DELETE FROM sessions WHERE env_id = ?').bind(env.id),
         db().prepare('DELETE FROM agent_views WHERE env_id = ?').bind(env.id),
+        db().prepare('DELETE FROM feedback WHERE env_id = ?').bind(env.id),
         db().prepare('DELETE FROM tour_visits WHERE env_id = ?').bind(env.id),
         db().prepare('DELETE FROM environments WHERE id = ?').bind(env.id),
       ]);
@@ -98,6 +110,7 @@ if (Astro.request.method === 'POST') {
   }
 }
 if (Astro.url.searchParams.get('saved')) notice = 'saved';
+const fb = feedbackOf((env as any).feedback);
 const added = Astro.url.searchParams.get('tourAdded'), removed = Astro.url.searchParams.get('tourRemoved');
 const here = env.kind === 'tour' ? await toursIn(env.id) : [];
 const mine = env.kind === 'tour' && canEdit ? (await myTours(ctx.user)).filter((t) => t.stats_env !== env.id) : [];
@@ -234,6 +247,57 @@ const tourMeta = `<meta name="intus-stats" content="${tourEndpoint}">`;
     )}
 
     {!canEdit && <p class="z-card z-readonly" style="margin:0">{readOnlyReason}</p>}
+    {env.kind === 'web' && <section class="z-card" id="feedback">
+      <div class="z-card-head"><span class="z-card-title">Feedback</span><span class="z-card-hint">{fb.btn || fb.help ? 'On' : 'Off'}</span></div>
+      <p class="muted" style="margin:0 0 14px;max-width:620px">Let visitors rate a page and leave a comment, or answer whether a page was helpful. It comes through the snippet the site already has, and nothing extra is loaded while both are off. Answers are anonymous and show up under <a href={url(`e/${env.id}/feedback`)}>Feedback</a>.</p>
+      <form method="post" class="z-form z-fbset">
+        <input type="hidden" name="action" value="feedback" />
+        <fieldset class="z-fbset-group" disabled={!canEdit}>
+          <label class="z-fbset-row"><input type="checkbox" name="btn" checked={fb.btn} /><span><b>Feedback button</b><small>A small button on every page. It opens a rating from 1 to 5 with an optional comment.</small></span></label>
+          <label class="z-field">Placement
+            <select class="z-select" name="pos">
+              <option value="br" selected={fb.pos === 'br'}>Bottom right</option>
+              <option value="bl" selected={fb.pos === 'bl'}>Bottom left</option>
+              <option value="re" selected={fb.pos === 're'}>Right edge</option>
+            </select>
+          </label>
+          <label class="z-field">Question text <small>Leave empty to use the standard text in the site’s language (“How was this page?”).</small>
+            <input class="z-input" name="q" maxlength="80" value={fb.q} placeholder="How was this page?" />
+          </label>
+        </fieldset>
+        <fieldset class="z-fbset-group" disabled={!canEdit}>
+          <label class="z-fbset-row"><input type="checkbox" name="help" checked={fb.help} /><span><b>“Was this page helpful?”</b><small>A yes/no question at the end of a page, above the footer. To place it yourself, add an empty element with the attribute <code data-no-i18n>data-probe-helpful</code> where it should be.</small></span></label>
+          <label class="z-field">Pages
+            <select class="z-select" name="where" data-fb-where>
+              <option value="all" selected={!fb.pages.length}>All pages</option>
+              <option value="some" selected={fb.pages.length > 0}>Chosen pages</option>
+            </select>
+          </label>
+          <label class="z-field" data-fb-pages hidden={!fb.pages.length}>Show it on pages that start with <small>One per line, for example /help or /docs.</small>
+            <textarea class="z-input" name="pages" rows="3" data-no-i18n>{fb.pages.join('\n')}</textarea>
+          </label>
+        </fieldset>
+        <fieldset class="z-fbset-group" disabled={!canEdit}>
+          <label class="z-field">Look <small>Neutral is black or white, picked to suit the page. Site colour uses the site’s own font and the colour you choose.</small>
+            <select class="z-select" name="look" data-fb-look>
+              <option value="neutral" selected={fb.look === 'neutral'}>Neutral</option>
+              <option value="site" selected={fb.look === 'site'}>Site colour</option>
+            </select>
+          </label>
+          <label class="z-field" data-fb-color hidden={fb.look !== 'site'}>Colour<input type="color" name="color" value={fb.color} style="width:64px;height:36px;padding:2px" class="z-input" /></label>
+        </fieldset>
+        {canEdit && <div><button class="z-btn z-btn-primary" type="submit">Save</button></div>}
+      </form>
+      <script is:inline>
+        (function () {
+          var f = document.querySelector('.z-fbset'); if (!f) return;
+          var where = f.querySelector('[data-fb-where]'), look = f.querySelector('[data-fb-look]');
+          where.addEventListener('change', function () { f.querySelector('[data-fb-pages]').hidden = where.value !== 'some'; });
+          look.addEventListener('change', function () { f.querySelector('[data-fb-color]').hidden = look.value !== 'site'; });
+        })();
+      </script>
+    </section>}
+
     {canEdit && <section class="z-card">
       <div class="z-card-head"><span class="z-card-title">Environment</span><span class="z-card-hint">{KIND_LABEL[env.kind]}</span></div>
       <form method="post" class="z-form">

@@ -27,6 +27,7 @@
     firstPv = false;
     onScroll(); flush();
     whenSettled(maybeSnapshot);
+    if (w.__probeFb && w.__probeFb.page) setTimeout(w.__probeFb.page, 0); else if (!fbAsked) { fbAsked = 1; whenSettled(feedback); }
   }
 
   /* ---- Page snapshot for heatmaps --------------------------------------------------------------
@@ -47,7 +48,7 @@
     var out = [], stack = [[root, 0]];
     while (stack.length && out.length < max) {
       var it = stack.pop(), el = it[0], dep = it[1], tag = el.tagName;
-      if (!tag || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|svg|SVG|PATH|IFRAME)$/.test(tag)) continue;
+      if (!tag || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|svg|SVG|PATH|IFRAME)$/.test(tag) || el.hasAttribute('data-probe-ui')) continue; // Probe's own feedback button is not part of the page
       var cls = (typeof el.className === 'string' ? el.className : '').split(/\s+/).filter(function (c) { return c && !VOLATILE.test(c) && !/\d{3,}/.test(c); }).slice(0, 2).sort().join('.');
       out.push(Math.min(dep, 14) + tag.toLowerCase() + (cls ? '.' + cls : ''));
       for (var k = el.children.length - 1; k >= 0; k--) stack.push([el.children[k], dep + 1]);
@@ -115,7 +116,7 @@
       try { if (own && own.tagName === 'STYLE' && !own.textContent.trim() && sh.cssRules.length) sheets.push([i, Array.prototype.map.call(sh.cssRules, function (r) { return r.cssText; }).join('\n')]); } catch (e) {}
     }
     var c = live.cloneNode(true);
-    var drop = c.querySelectorAll('script, noscript, iframe, object, embed, template, link[rel=preload], link[rel=modulepreload], link[rel=prefetch], meta[http-equiv], base');
+    var drop = c.querySelectorAll('script, noscript, iframe, object, embed, template, link[rel=preload], link[rel=modulepreload], link[rel=prefetch], meta[http-equiv], base, [data-probe-ui]');
     for (i = 0; i < drop.length; i++) {
       var el = drop[i];
       if (!el.parentNode) continue; // already removed with an ancestor
@@ -205,6 +206,8 @@
   }
   function onClick(e) {
     if (!pv) return;
+    // Clicks in Probe's own feedback button, or while pointing something out for it, are not clicks on the site.
+    if ((w.__probeFb && w.__probeFb.picking) || (e.target && e.target.closest && e.target.closest('[data-probe-ui]'))) return;
     var g = dims(), x = e.pageX, y = e.pageY, now = Date.now();
     recent = recent.filter(function (c) { return now - c.t < 800 && Math.abs(c.x - x) < 30 && Math.abs(c.y - y) < 30; });
     recent.push({ t: now, x: x, y: y });
@@ -212,6 +215,28 @@
     var sl = sel(e.target), an = anchor(e.target, sl, e);
     q.push({ t: 'c', id: pv.id, p: pv.path, xr: Math.round((x / Math.max(1, g.dw)) * 1e4) / 1e4, y: Math.round(y), vw: g.vw, dw: g.dw, dh: g.dh, s: sl, ei: an.ei, ex: an.ex, ey: an.ey, rg: rage, dc: rage ? 0 : isDead(e.target), ts: now });
     if (q.length > 40) flush();
+  }
+  /* ---- Feedback ----------------------------------------------------------------------------------
+     Only for sites that have switched it on in Probe. The answer to "is it on?" is kept for a few
+     minutes of this visit, so other sites pay one small request per visit and load nothing more. */
+  var fbAsked = 0;
+  function feedback() {
+    var c = null, now = Date.now();
+    try { c = sessionStorage.getItem('zf_fbc'); } catch (e) {}
+    if (c && now - parseInt(c, 10) < 3e5) { fbBoot(c.slice(c.indexOf('|') + 1)); return; }
+    if (!w.fetch) return;
+    fetch(new URL('api/feedback', s.src).href + '?k=' + encodeURIComponent(key), { credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) { try { sessionStorage.setItem('zf_fbc', now + '|' + t); } catch (e) {} fbBoot(t); })['catch'](function () {});
+  }
+  function fbBoot(t) {
+    var cfg = null;
+    try { cfg = JSON.parse(t); } catch (e) {}
+    if (!cfg || !cfg.on || w.__probeFb) return;
+    w.__probeFb = { cfg: cfg, key: key, sid: sid, api: api, pv: function () { return pv; },
+      // Which element was pointed at, in the same form as a click.
+      at: function (t) { var sl = sel(t), ei = -1; try { for (var l = d.querySelectorAll(cssOf(sl)), i = 0; i < l.length && i < 400; i++) if (l[i] === t) { ei = i; break; } } catch (e) {} return { s: sl, ei: ei }; } };
+    var el = d.createElement('script'); el.src = new URL('fb.js', s.src).href; el.async = true; (d.head || d.documentElement).appendChild(el);
   }
   function flush() {
     if (!q.length) return;

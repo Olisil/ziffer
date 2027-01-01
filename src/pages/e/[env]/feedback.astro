@@ -1,0 +1,136 @@
+---
+import App from '../../../layouts/App.astro';
+import AppHeader from '../../../components/AppHeader.astro';
+import TitleRow from '../../../components/TitleRow.astro';
+import Kpi from '../../../components/Kpi.astro';
+import DeviceIcon from '../../../components/DeviceIcon.astro';
+import { loadEnvPage, fmt } from '../../../lib/page';
+import { rangeOf, url } from '../../../lib/server';
+import { feedbackCount, feedbackList, feedbackOf, feedbackOn, feedbackPages, feedbackSummary, type FeedbackFilter } from '../../../lib/feedback';
+import { countryName, dayLabel, flag } from '../../../lib/look';
+
+const ctx = await loadEnvPage(Astro);
+if (ctx instanceof Response) return ctx;
+const { env, project, projects, environments, devUser } = ctx;
+if (env.kind !== 'web') return Astro.redirect(url(`e/${env.id}`));
+const r = rangeOf(Astro.url);
+const sp = Astro.url.searchParams;
+const show = sp.get('show');
+const f: FeedbackFilter = { show: show === 'low' || show === 'text' || show === 'point' ? show : undefined, page: sp.get('page') || undefined };
+const n = Math.max(0, Number(sp.get('n') || 0) | 0);
+const PER = 30;
+const [sum, rows, total, pages] = await Promise.all([
+  feedbackSummary(env.id, r.from, r.to),
+  feedbackList(env.id, r.from, r.to, f, PER, n * PER),
+  feedbackCount(env.id, r.from, r.to, f),
+  feedbackPages(env.id, r.from, r.to),
+]);
+const on = feedbackOn(feedbackOf((env as any).feedback));
+const link = (patch: Record<string, string | undefined>) => {
+  const u = new URL(Astro.url);
+  for (const [k, v] of Object.entries(patch)) (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
+  if (!('n' in patch)) u.searchParams.delete('n');
+  return u.pathname + u.search;
+};
+const one = (x: number | null) => (x === null || x === undefined ? '–' : (Math.round(x * 10) / 10).toFixed(1));
+const share = (yes: number, of: number) => (of ? `${Math.round((yes / of) * 100)}%` : '–');
+// Red for a poor answer, amber in between, green for a good one.
+const tone = (row: { rating: number | null; helpful: number | null }) => (row.rating !== null ? (row.rating <= 2 ? 'low' : row.rating === 3 ? 'mid' : 'high') : row.helpful ? 'high' : 'low');
+const sessionQuery = r.key === 'custom' ? '' : `?range=${r.key}`;
+---
+<App title={`${env.name} · Feedback`}>
+  <AppHeader projects={projects} project={project} environments={environments} env={env} tab="feedback" devUser={devUser} readOnly={ctx.readOnlyReason} />
+  <main class="z-main">
+    <TitleRow eyebrow={`${project.name} · ${env.name} · Web`} site={env} title="Feedback" range={r.key} />
+
+    {!on && (
+      <section class="z-card z-fb-off">
+        <div><b>Feedback is switched off for this site.</b><span class="muted">Switch on the feedback button or the “Was this page helpful?” question, and answers start to appear here. No new code is needed on the site.</span></div>
+        <a class="z-btn z-btn-primary" href={`${url(`e/${env.id}/settings`)}#feedback`}>Open settings</a>
+      </section>
+    )}
+
+    {(on || sum.total > 0) && (
+      <>
+        <section class="z-grid z-kpis" aria-label="Key figures">
+          <Kpi label="Answers" value={fmt.int(sum.total)} hint="Ratings and helpful answers in this period" />
+          <Kpi label="Average rating" value={one(sum.avg)} hint={`From ${fmt.int(sum.rated)} ratings, 1 to 5`} />
+          <Kpi label="Helpful: yes" value={share(sum.helpYes, sum.helpAnswers)} hint={`Of ${fmt.int(sum.helpAnswers)} answers to “Was this page helpful?”`} />
+          <Kpi label="With a comment" value={fmt.int(sum.comments)} />
+        </section>
+
+        <form class="z-filterbar" method="get">
+          {r.key === 'custom' ? <><input type="hidden" name="from" value={r.from} /><input type="hidden" name="to" value={r.to} />{r.label && <input type="hidden" name="vl" value={r.label} />}</> : <input type="hidden" name="range" value={r.key} />}
+          <nav class="z-seg" aria-label="Show">
+            <a href={link({ show: undefined })} aria-current={String(!f.show)}>All</a>
+            <a href={link({ show: 'low' })} aria-current={String(f.show === 'low')} title="Rated 1 or 2, or answered “No”">Low ratings</a>
+            <a href={link({ show: 'text' })} aria-current={String(f.show === 'text')}>With comment</a>
+            <a href={link({ show: 'point' })} aria-current={String(f.show === 'point')} title="The visitor pointed at a part of the page">Pointed at something</a>
+          </nav>
+          {f.show && <input type="hidden" name="show" value={f.show} />}
+          <label class="z-fsel"><span>Page</span>
+            <select name="page" class="z-select" onchange="this.form.submit()">
+              <option value="">Any page</option>
+              {pages.map((p) => <option value={p.path} selected={f.page === p.path}>{p.path} ({p.n})</option>)}
+            </select>
+          </label>
+          <noscript><button class="z-btn z-btn-secondary">Apply</button></noscript>
+          {(f.show || f.page) && <a class="z-clear" href={link({ show: undefined, page: undefined })}>Clear filters</a>}
+        </form>
+
+        <section class="z-card z-fb-list">
+          {rows.length === 0 && (
+            <div class="z-empty-small">
+              <b>{sum.total === 0 ? 'No answers yet.' : 'No answers match.'}</b>
+              <span class="muted">{sum.total === 0 ? 'They appear here as soon as a visitor answers.' : 'Try a wider date range or fewer filters.'}</span>
+            </div>
+          )}
+          {rows.map((row) => (
+            <article class="z-fb-row">
+              <span class:list={['z-fb-score', tone(row)]} title={row.rating !== null ? `Rated ${row.rating} of 5` : row.helpful ? 'Answered that the page was helpful' : 'Answered that the page was not helpful'}>{row.rating !== null ? row.rating : row.helpful ? 'Yes' : 'No'}</span>
+              <div class="z-fb-body">
+                {row.comment ? <p class="z-fb-text" data-no-i18n>{row.comment}</p> : <p class="z-fb-text muted">{row.kind === 'help' ? (row.helpful ? 'Helpful, no comment' : 'Not helpful, no comment') : 'No comment'}</p>}
+                <p class="z-fb-meta">
+                  <a href={link({ page: row.path })} data-no-i18n>{row.path}</a>
+                  <span><DeviceIcon device={row.device || 'desktop'} /> {fmt.device(row.device || 'desktop')}</span>
+                  {row.country && <span title={countryName(row.country)}>{flag(row.country)} {countryName(row.country)}</span>}
+                  <span>{dayLabel(row.ts)} {fmt.time(row.ts)}</span>
+                  {row.label && <span>Pointed at: <i data-no-i18n>“{row.label}”</i></span>}
+                </p>
+              </div>
+              {row.has_session ? <a class="z-fb-open" href={`${url(`e/${env.id}/sessions/${row.session_id}`)}${sessionQuery}`}>Open session →</a> : <span class="z-fb-open muted" title="The visit is no longer stored, or was over the plan’s session limit">No session</span>}
+            </article>
+          ))}
+          {(n > 0 || total > (n + 1) * PER) && (
+            <div class="z-pager">
+              {n > 0 ? <a class="z-btn z-btn-secondary" href={link({ n: n > 1 ? String(n - 1) : undefined })}>← Newer</a> : <span></span>}
+              <span class="muted">{n * PER + 1}–{n * PER + rows.length} of {fmt.int(total)}</span>
+              {total > (n + 1) * PER ? <a class="z-btn z-btn-secondary" href={link({ n: String(n + 1) })}>Older →</a> : <span></span>}
+            </div>
+          )}
+        </section>
+
+        {pages.length > 0 && (
+          <section class="z-card">
+            <div class="z-card-head"><span class="z-card-title">By page</span><span class="z-card-hint">{pages.length === 1 ? '1 page' : `${pages.length} pages`}</span></div>
+            <div class="z-table-wrap">
+              <table class="z-table">
+                <thead><tr><th>Page</th><th class="num">Answers</th><th class="num">Rating</th><th class="num">Helpful</th></tr></thead>
+                <tbody>
+                  {pages.map((p) => (
+                    <tr>
+                      <td><a href={link({ page: p.path })} data-no-i18n>{p.path}</a></td>
+                      <td class="num">{fmt.int(p.n)}</td>
+                      <td class="num">{one(p.avg)}</td>
+                      <td class="num">{p.helpAnswers ? <><span class="z-fb-bar" aria-hidden="true"><i style={`width:${Math.round((p.helpYes / p.helpAnswers) * 100)}%`}></i></span>{share(p.helpYes, p.helpAnswers)}</> : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+      </>
+    )}
+  </main>
+</App>

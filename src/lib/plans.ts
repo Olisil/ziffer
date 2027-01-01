@@ -99,6 +99,7 @@ export async function prune(now = Date.now()) {
         DB.prepare(`DELETE FROM sessions WHERE env_id IN (${marks}) AND started < ?`).bind(...part, before),
         DB.prepare(`DELETE FROM agent_views WHERE env_id IN (${marks}) AND ts < ?`).bind(...part, before),
         DB.prepare(`DELETE FROM tour_visits WHERE env_id IN (${marks}) AND started < ?`).bind(...part, before),
+        DB.prepare(`DELETE FROM feedback WHERE env_id IN (${marks}) AND ts < ?`).bind(...part, before),
       ]);
       for (const r of res) removed += r.meta.changes || 0;
     }
