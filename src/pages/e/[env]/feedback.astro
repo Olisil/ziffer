@@ -6,13 +6,18 @@ import Kpi from '../../../components/Kpi.astro';
 import DeviceIcon from '../../../components/DeviceIcon.astro';
 import { loadEnvPage, fmt } from '../../../lib/page';
 import { rangeOf, url } from '../../../lib/server';
-import { feedbackCount, feedbackList, feedbackOf, feedbackOn, feedbackPages, feedbackSummary, type FeedbackFilter } from '../../../lib/feedback';
+import { deleteFeedback, feedbackCount, feedbackList, feedbackOf, feedbackOn, feedbackPages, feedbackSummary, type FeedbackFilter } from '../../../lib/feedback';
 import { countryName, dayLabel, flag } from '../../../lib/look';
 
 const ctx = await loadEnvPage(Astro);
 if (ctx instanceof Response) return ctx;
 const { env, project, projects, environments, devUser } = ctx;
 if (env.kind !== 'web') return Astro.redirect(url(`e/${env.id}`));
+if (Astro.request.method === 'POST' && ctx.canEdit) {
+  const form = await Astro.request.formData();
+  if (form.get('action') === 'delete') await deleteFeedback(env.id, String(form.get('id') || ''));
+  return Astro.redirect(Astro.url.pathname + Astro.url.search);
+}
 const r = rangeOf(Astro.url);
 const sp = Astro.url.searchParams;
 const show = sp.get('show');
@@ -98,7 +103,10 @@ const sessionQuery = r.key === 'custom' ? '' : `?range=${r.key}`;
                   {row.label && <span>Pointed at: <i data-no-i18n>“{row.label}”</i></span>}
                 </p>
               </div>
-              {row.has_session ? <a class="z-fb-open" href={`${url(`e/${env.id}/sessions/${row.session_id}`)}${sessionQuery}`}>Open session →</a> : <span class="z-fb-open muted" title="The visit is no longer stored, or was over the plan’s session limit">No session</span>}
+              <div class="z-fb-side">
+  {row.has_session ? <a class="z-fb-open" href={`${url(`e/${env.id}/sessions/${row.session_id}`)}${sessionQuery}`}>Open session →</a> : <span class="z-fb-open muted" title="The visit is no longer stored, or was over the plan’s session limit">No session</span>}
+                {ctx.canEdit && <form method="post" data-confirm="Delete this answer? It can’t be brought back." data-confirm-sv="Radera det här svaret? Det går inte att ångra."><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={row.id} /><button class="z-fb-del" type="submit">Delete</button></form>}
+              </div>
             </article>
           ))}
           {(n > 0 || total > (n + 1) * PER) && (
@@ -133,4 +141,7 @@ const sessionQuery = r.key === 'custom' ? '' : `?range=${r.key}`;
       </>
     )}
   </main>
+  <script is:inline>
+    document.addEventListener('submit', function (e) { var f = e.target.closest && e.target.closest('[data-confirm]'); if (f && !confirm(f.getAttribute(document.documentElement.lang === 'sv' ? 'data-confirm-sv' : 'data-confirm'))) e.preventDefault(); });
+  </script>
 </App>

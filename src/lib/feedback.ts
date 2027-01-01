@@ -93,3 +93,8 @@ export async function feedbackOfSession(env: string, sid: string) {
     `SELECT f.id, f.session_id, f.path, f.ts, f.kind, f.rating, f.helpful, f.comment, f.label, f.device, f.country, 1 AS has_session
        FROM feedback f WHERE f.env_id = ? AND f.session_id = ? ORDER BY f.ts`, env, sid);
 }
+/** Removes one answer, for instance when a visitor wrote something personal in a comment. */
+export async function deleteFeedback(env: string, id: string) {
+  const r = await db().prepare('DELETE FROM feedback WHERE id = ? AND env_id = ?').bind(id, env).run();
+  return !!r.meta.changes;
+}
